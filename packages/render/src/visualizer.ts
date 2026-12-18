@@ -13,7 +13,7 @@ import {
   Text,
   Texture,
 } from 'pixi.js';
-import { PIEZAS_BATERIA, beatGrid } from '@impromptu/core';
+import { PIEZAS_BATERIA, SIMBOLO_TECNICA, beatGrid } from '@impromptu/core';
 import type {
   Beat,
   Instrument,
@@ -831,7 +831,9 @@ export class Visualizer {
         }
         if (esCuerda && note.start > t) {
           const traste = this.carriles?.meta.get(note.id)?.etiqueta;
-          if (traste) this.insignia(traste, rect, tint, scale);
+          // Pedido 56: la técnica va delante del traste, como en la tablatura (h7, p5, /9, b12, t15).
+          const simbolo = note.tecnica ? SIMBOLO_TECNICA[note.tecnica] : '';
+          if (traste) this.insignia(simbolo + traste, rect, tint, scale);
           // Bajo: el dedo que pulsa (i índice, m medio), encima del número de traste.
           const dedo = this.carriles?.meta.get(note.id)?.dedo;
           if (dedo && this.settings.show.sticking !== false) {
