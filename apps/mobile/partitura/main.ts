@@ -4,7 +4,7 @@
  * recibe avisos por `Puente` (interfaz de JavaScript de Android).
  */
 import { createNoteEvent, createTake, createTrack, fitKeyboardRange } from '@impromptu/core';
-import type { Instrument, PedalKind, Take } from '@impromptu/core';
+import type { Instrument, PedalKind, Take, Tecnica } from '@impromptu/core';
 import {
   LineaDeLectura,
   aRedondas,
@@ -33,6 +33,8 @@ interface PiezaWeb {
     velocity: number;
     string?: number;
     fret?: number;
+    /** Pedido 56: técnica de guitarra; la tablatura la escribe (h, p, b, t, sl.). */
+    tecnica?: Tecnica;
     hand?: 'L' | 'R';
   }[];
   pedals: { kind: PedalKind; time: number; value: number }[];
@@ -156,6 +158,7 @@ function guardar(take: Take): void {
       end: n.end,
       velocity: n.velocity,
       ...(n.string !== undefined ? { string: n.string, fret: n.fret } : {}),
+      ...(n.tecnica ? { tecnica: n.tecnica } : {}),
       ...(n.hand ? { hand: n.hand } : {}),
     })),
   );

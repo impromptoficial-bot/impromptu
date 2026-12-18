@@ -277,6 +277,7 @@ private fun guardarEdicion(id: String, json: String) {
                 mano = n.optString("hand").ifEmpty { null },
                 cuerda = if (n.has("string")) n.getInt("string") else null,
                 traste = if (n.has("fret")) n.getInt("fret") else null,
+                tecnica = n.optString("tecnica").ifEmpty { null },
             )
         }
         val pedales = List(ps.length()) { i ->

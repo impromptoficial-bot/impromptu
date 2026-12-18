@@ -114,6 +114,7 @@ data class Pieza(
                 put("velocity", n.fuerza)
                 n.cuerda?.let { put("string", it) }
                 n.traste?.let { put("fret", it) }
+                n.tecnica?.let { put("tecnica", it) }
                 n.mano?.let { put("hand", it) }
             })
         })

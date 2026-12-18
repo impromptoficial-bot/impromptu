@@ -262,9 +262,48 @@ private fun PanelDiseno(
                 }
             }
         }
+        // Pedido 65: un color exacto con números de tono, saturación y luz (H, S, L).
+        Etiqueta("Color propio", Modifier.padding(top = 8.dp))
+        ColorConNumeros("Mano derecha", op.colorDerecha) { alCambiar(op.estilo, it, op.colorIzquierda) }
+        ColorConNumeros("Mano izquierda", op.colorIzquierda) { alCambiar(op.estilo, op.colorDerecha, it) }
         if (op.estilo == EstiloNota.Claro) {
             Text("Claro trae su fondo gris y teclas en rojo (derecha) y azul (izquierda).", style = Tipos.Secundario)
         }
         Text("También se usa al exportar el video.", style = Tipos.Secundario, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/** Un color con tres barras numeradas: tono (0–360), saturación y luz (0–100). */
+@Composable
+private fun ColorConNumeros(nombre: String, color: Int, alCambiar: (Int) -> Unit) {
+    val hsl = FloatArray(3).also { androidx.core.graphics.ColorUtils.colorToHSL(color, it) }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+        Box(
+            Modifier
+                .width(18.dp)
+                .height(18.dp)
+                .background(androidx.compose.ui.graphics.Color(color)),
+        )
+        Text(nombre, style = Tipos.Texto, modifier = Modifier.padding(start = 8.dp))
+    }
+    val partes = listOf(Triple("H", 360f, hsl[0]), Triple("S", 100f, hsl[1] * 100f), Triple("L", 100f, hsl[2] * 100f))
+    for ((i, parte) in partes.withIndex()) {
+        val (letra, maximo, valor) = parte
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(letra, style = Tipos.Etiqueta, modifier = Modifier.width(16.dp))
+            androidx.compose.material3.Slider(
+                value = valor.coerceIn(0f, maximo),
+                onValueChange = { v ->
+                    val nuevo = hsl.copyOf()
+                    nuevo[i] = if (i == 0) v else v / 100f
+                    alCambiar(androidx.core.graphics.ColorUtils.HSLToColor(nuevo))
+                },
+                valueRange = 0f..maximo,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { contentDescription = "${if (i == 0) "Tono" else if (i == 1) "Saturación" else "Luz"} de $nombre" },
+            )
+            Text("${valor.toInt()}", style = Tipos.Mono, modifier = Modifier.width(36.dp).padding(start = 6.dp))
+        }
     }
 }
