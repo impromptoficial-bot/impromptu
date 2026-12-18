@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { createNoteEvent } from './factory';
+import { conTecnicas } from './tecnicas';
+import type { NoteEvent } from './model';
+
+const n = (
+  start: number,
+  end: number,
+  string: number,
+  fret: number,
+  extra: Partial<NoteEvent> = {},
+): NoteEvent =>
+  createNoteEvent({
+    pitch: 40 + fret,
+    start,
+    end,
+    velocity: 90,
+    origin: 'audio',
+    string,
+    fret,
+    ...extra,
+  });
+
+describe('técnicas de guitarra (pedido 56)', () => {
+  it('bend: la afinación de la nota sube', () => {
+    const [a] = conTecnicas([n(0, 1, 2, 7, { bend: 1.2 })]);
+    expect(a!.tecnica).toBe('bend');
+    const [b] = conTecnicas([n(0, 1, 2, 7, { bend: 0.3 })]);
+    expect(b!.tecnica).toBeUndefined();
+  });
+
+  it('slide: dos notas ligadas en la misma cuerda que se deslizan', () => {
+    const r = conTecnicas([n(0, 0.5, 3, 5, { desliz: 2 }), n(0.5, 1, 3, 7)]);
+    expect(r[1]!.tecnica).toBe('slide-arriba');
+    const baja = conTecnicas([n(0, 0.5, 3, 9), n(0.52, 1, 3, 5)]);
+    expect(baja[1]!.tecnica).toBe('slide-abajo');
+  });
+
+  it('hammer-on y pull-off: ligadas, uno o dos trastes, sin golpe nuevo', () => {
+    const h = conTecnicas([n(0, 0.3, 1, 5), n(0.3, 0.6, 1, 7, { velocity: 60 })]);
+    expect(h[1]!.tecnica).toBe('hammer');
+    const p = conTecnicas([n(0, 0.3, 1, 7), n(0.31, 0.6, 1, 5, { velocity: 60 })]);
+    expect(p[1]!.tecnica).toBe('pull');
+    // Con golpe de púa (igual de fuerte) no es hammer-on.
+    const picada = conTecnicas([n(0, 0.3, 1, 5), n(0.3, 0.6, 1, 7)]);
+    expect(picada[1]!.tecnica).toBeUndefined();
+  });
+
+  it('tapping: un salto grande hacia arriba sin deslizarse', () => {
+    const r = conTecnicas([n(0, 0.2, 1, 5), n(0.2, 0.4, 1, 12)]);
+    expect(r[1]!.tecnica).toBe('tap');
+  });
+
+  it('separadas en el tiempo o en otra cuerda no son técnica', () => {
+    const r = conTecnicas([n(0, 0.3, 1, 5), n(0.6, 0.9, 1, 7, { velocity: 50 })]);
+    expect(r[1]!.tecnica).toBeUndefined();
+    const otra = conTecnicas([n(0, 0.3, 1, 5), n(0.3, 0.6, 2, 7, { velocity: 50 })]);
+    expect(otra[1]!.tecnica).toBeUndefined();
+  });
+
+  it('respeta la técnica que ya trae una nota', () => {
+    const r = conTecnicas([n(0, 0.3, 1, 5), n(0.3, 0.6, 1, 12, { tecnica: 'slide-arriba' })]);
+    expect(r[1]!.tecnica).toBe('slide-arriba');
+  });
+});

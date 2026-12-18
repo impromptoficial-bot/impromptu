@@ -31,6 +31,25 @@ interface Escritura {
   tecnica?: (p: number) => string;
 }
 
+/** Pedido 56: la técnica de guitarra dentro de <technical> (MusicXML 4). */
+function tecnicaXml(t: string | undefined): string {
+  switch (t) {
+    case 'bend':
+      return '<bend><bend-alter>1</bend-alter></bend>';
+    case 'hammer':
+      return '<hammer-on type="stop">H</hammer-on>';
+    case 'pull':
+      return '<pull-off type="stop">P</pull-off>';
+    case 'tap':
+      return '<tap>T</tap>';
+    case 'slide-arriba':
+    case 'slide-abajo':
+      return '<other-technical>sl.</other-technical>';
+    default:
+      return '';
+  }
+}
+
 function noteXml(e: ScoreEvent, staff: 1 | 2, fifths: number, escritura: Escritura = {}): string {
   const voice = staff === 1 ? 1 : 5;
   const common = (
@@ -171,7 +190,7 @@ function guitarraXml(
           const k = e.pitches.indexOf(p);
           const n = pos.get(`${mi}-${ei}-${k}`);
           return n?.string !== undefined
-            ? `<string>${n.string}</string><fret>${n.fret}</fret>`
+            ? `<string>${n.string}</string><fret>${n.fret}</fret>${tecnicaXml(e.tecnicas?.[p])}`
             : '';
         };
         return noteXml(e, soloTab ? 1 : 2, score.fifths, { tecnica });

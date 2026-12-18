@@ -9,6 +9,8 @@ export type Hand = 'L' | 'R';
 export type Finger = 1 | 2 | 3 | 4 | 5;
 export type Instrument = 'piano' | 'guitar' | 'bass' | 'drums';
 
+export type Tecnica = 'bend' | 'slide-arriba' | 'slide-abajo' | 'hammer' | 'pull' | 'tap';
+
 export interface NoteEvent {
   id: string;
   pitch: number; // MIDI 0–127
@@ -21,6 +23,12 @@ export interface NoteEvent {
   fingerSource: 'auto' | 'user' | null;
   voice?: number; // para partitura
   string?: number; // guitarra (fase 9)
+  /** Técnica de guitarra o bajo (pedido 56): bend, slide, hammer-on, pull-off o tapping. */
+  tecnica?: Tecnica;
+  /** Cuánto sube la afinación de la nota, en semitonos (curva de la IA; pista de un bend). */
+  bend?: number;
+  /** Cuánto se desliza la afinación al final de la nota, en semitonos (pista de un slide). */
+  desliz?: number;
   fret?: number; // guitarra (fase 9)
   drumPiece?: string; // batería (fase 9)
   channel?: number; // canal MIDI 0–15, para colorear por canal (pedido 65)

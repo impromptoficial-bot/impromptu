@@ -7,3 +7,4 @@ export * from './meter';
 export * from './guitar';
 export * from './drums';
 export * from './pedales';
+export * from './tecnicas';

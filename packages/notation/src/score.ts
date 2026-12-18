@@ -25,6 +25,8 @@ export interface ScoreEvent {
   tieStop: boolean;
   /** Silencio de compás completo. */
   wholeMeasure?: boolean;
+  /** Pedido 56: técnica de guitarra de cada altura (solo en la primera figura de la nota). */
+  tecnicas?: Record<number, string>;
 }
 
 export interface Measure {
@@ -166,6 +168,7 @@ interface Span {
   start: number; // divisiones absolutas
   end: number;
   pitches: number[];
+  tecnicas?: Record<number, string>;
 }
 
 /** Acordes de un pentagrama con su duración escrita (del ritmo, no del sonido). */
@@ -179,10 +182,14 @@ function staffSpans(
   const sorted = [...notes].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
   const onsets = quantizeOnsets(sorted.map((n) => toBeatPosition(times, n.start)));
   const ends = sorted.map((n) => Math.round((toBeatPosition(times, n.end) * DIV) / 3) * 3);
-  const chords = new Map<number, { pitches: Set<number>; end: number }>();
+  const chords = new Map<
+    number,
+    { pitches: Set<number>; end: number; tecnicas: Record<number, string> | null }
+  >();
   sorted.forEach((n, i) => {
-    const c = chords.get(onsets[i]!) ?? { pitches: new Set<number>(), end: 0 };
+    const c = chords.get(onsets[i]!) ?? { pitches: new Set<number>(), end: 0, tecnicas: null };
     c.pitches.add(n.pitch);
+    if (n.tecnica) (c.tecnicas ??= {})[n.pitch] = n.tecnica;
     c.end = Math.max(c.end, ends[i]!);
     chords.set(onsets[i]!, c);
   });
@@ -201,7 +208,12 @@ function staffSpans(
     if (next !== Infinity && next - end <= legatoGap) end = next;
     end = Math.min(end, next);
     if (!Number.isFinite(end)) end = start + DIV;
-    return { start, end, pitches: [...c.pitches].sort((a, b) => a - b) };
+    return {
+      start,
+      end,
+      pitches: [...c.pitches].sort((a, b) => a - b),
+      ...(c.tecnicas ? { tecnicas: c.tecnicas } : {}),
+    };
   });
 }
 
@@ -228,7 +240,14 @@ function sustainRanges(
 function measureEvents(spans: readonly Span[], from: number, length: number): ScoreEvent[] {
   const to = from + length;
   const events: ScoreEvent[] = [];
-  const push = (a: number, b: number, pitches: number[], tieIn: boolean, tieOut: boolean) => {
+  const push = (
+    a: number,
+    b: number,
+    pitches: number[],
+    tieIn: boolean,
+    tieOut: boolean,
+    tecnicas?: Record<number, string>,
+  ) => {
     const pieces = splitFigures(a - from, b - from, length);
     pieces.forEach(([pa, pb], i) => {
       const fig = FIGURES[pb - pa] ?? { type: '16th' as NoteType, dots: 0, triplet: false };
@@ -236,6 +255,7 @@ function measureEvents(spans: readonly Span[], from: number, length: number): Sc
         start: pa,
         duration: pb - pa,
         pitches,
+        ...(tecnicas && i === 0 && !tieIn ? { tecnicas } : {}),
         ...fig,
         tieStop: pitches.length > 0 && (i > 0 || tieIn),
         tieStart: pitches.length > 0 && (i < pieces.length - 1 || tieOut),
@@ -248,7 +268,7 @@ function measureEvents(spans: readonly Span[], from: number, length: number): Sc
     const a = Math.max(s.start, from);
     const b = Math.min(s.end, to);
     if (a > pos) push(pos, a, [], false, false);
-    push(a, b, s.pitches, s.start < from, s.end > to);
+    push(a, b, s.pitches, s.start < from, s.end > to, s.tecnicas);
     pos = b;
   }
   if (pos < to) push(pos, to, [], false, false);

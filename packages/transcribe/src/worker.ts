@@ -102,6 +102,8 @@ async function run(samples: Float32Array, params: TranscribeParams) {
       durationSeconds: n.durationSeconds,
       pitchMidi: n.pitchMidi,
       amplitude: n.amplitude,
+      // Pedido 56: la curva de afinación de cada nota (bends y slides de guitarra).
+      ...(n.pitchBends ? { pitchBends: n.pitchBends } : {}),
     })),
   });
 }

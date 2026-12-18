@@ -4,6 +4,7 @@ import {
   createNoteEvent,
   createTake,
   createTrack,
+  conTecnicas,
 } from '@impromptu/core';
 import type { Instrument, Take } from '@impromptu/core';
 import type { Golpe } from '@impromptu/transcribe';
@@ -48,7 +49,8 @@ export function conInstrumento(take: Take, instrumento: Instrument): Take {
       ...t,
       instrument: instrumento,
       name: INSTRUMENTOS.find((i) => i.value === instrumento)!.label,
-      notes: instrumento === 'drums' ? t.notes : asignarTrastes(t.notes, afinacion),
+      // Pedido 56: con cuerda y traste se reconocen bends, slides, hammer-on, pull-off y tapping.
+      notes: instrumento === 'drums' ? t.notes : conTecnicas(asignarTrastes(t.notes, afinacion)),
       pedals: [],
     })),
   };

@@ -7,6 +7,25 @@ export interface RawNote {
   durationSeconds: number;
   pitchMidi: number;
   amplitude: number;
+  /** Curva de afinación por cuadro, en tercios de semitono (Basic Pitch). */
+  pitchBends?: number[];
+}
+
+/**
+ * Pedido 56: de la curva de afinación sale cuánto sube la nota (pista de un bend) y cuánto se
+ * desliza al final (pista de un slide), en semitonos. Basic Pitch da 3 casillas por semitono.
+ */
+export function curvaDeNota(curva: readonly number[] | undefined): {
+  bend: number;
+  desliz: number;
+} {
+  if (!curva || curva.length < 3) return { bend: 0, desliz: 0 };
+  const inicio = (curva[0]! + curva[1]! + curva[2]!) / 3;
+  const n = curva.length;
+  const fin = (curva[n - 1]! + curva[n - 2]! + curva[n - 3]!) / 3;
+  let max = -Infinity;
+  for (const v of curva) max = Math.max(max, v);
+  return { bend: Math.max(0, (max - inicio) / 3), desliz: (fin - inicio) / 3 };
 }
 
 export interface NotesOptions {
@@ -26,15 +45,18 @@ export function rawToNotes(raw: readonly RawNote[], options: NotesOptions = {}):
   return raw
     .filter((n) => n.durationSeconds >= minDuration && n.amplitude >= minAmplitude)
     .filter((n) => n.pitchMidi >= 0 && n.pitchMidi <= 127)
-    .map((n) =>
-      createNoteEvent({
+    .map((n) => {
+      const { bend, desliz } = curvaDeNota(n.pitchBends);
+      return createNoteEvent({
+        ...(bend > 0 ? { bend } : {}),
+        ...(desliz !== 0 ? { desliz } : {}),
         pitch: Math.round(n.pitchMidi),
         start: Math.max(0, n.startTimeSeconds),
         end: Math.max(0, n.startTimeSeconds) + n.durationSeconds,
         velocity: Math.min(127, Math.max(1, Math.round(20 + n.amplitude * 107))),
         origin: 'audio',
-      }),
-    )
+      });
+    })
     .sort((a, b) => a.start - b.start || a.pitch - b.pitch);
 }
 
