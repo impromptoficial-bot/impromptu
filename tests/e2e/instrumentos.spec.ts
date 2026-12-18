@@ -112,3 +112,22 @@ test('En vivo dentro del estudio y la pantalla para transmitir (pedido 47)', asy
   await page.getByRole('tab', { name: 'Estudio' }).click();
   await expect(barra).toHaveCount(0);
 });
+
+test('ocultar la interfaz y escribir un color con números (pedido 65)', async ({ page }, info) => {
+  test.skip(info.project.name === 'celular', 'El estudio de escritorio');
+  await page.goto('/estudio?instrumento=piano');
+  const ajustes = page.getByRole('complementary', { name: 'Ajustes del visualizador' });
+  await expect(ajustes).toBeVisible();
+  // Color con números: el tono de la mano derecha a 200 (azul).
+  await ajustes.getByLabel('Números de Mano derecha').click();
+  const tono = ajustes.getByLabel('Tono de Mano derecha');
+  await tono.fill('200');
+  await expect(ajustes.getByLabel('Tono de Mano derecha')).toHaveValue('200');
+  // Solo el visualizador; Esc lo trae de vuelta.
+  await page.getByRole('button', { name: 'Ocultar la interfaz' }).click();
+  await expect(ajustes).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Mostrar la interfaz' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/capturas/solo-visualizador.png' });
+  await page.keyboard.press('Escape');
+  await expect(ajustes).toBeVisible();
+});

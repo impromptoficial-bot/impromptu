@@ -1,0 +1,66 @@
+/* Campo de color con números H, S, L plegables (pedido 65). Tokens de DESIGN.md. */
+.campo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-1) var(--e-3);
+}
+
+.numeros summary {
+  cursor: pointer;
+  font-family: var(--fuente-mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--gris-texto);
+  list-style: none;
+  padding: 4px 6px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+}
+
+.numeros summary::-webkit-details-marker {
+  display: none;
+}
+
+.numeros[open] summary {
+  color: var(--ambar);
+  border-color: var(--lcd-borde);
+}
+
+.numeros summary:focus-visible {
+  outline: 2px solid var(--ambar);
+  outline-offset: 2px;
+}
+
+.fila {
+  display: flex;
+  gap: var(--e-2);
+  margin-top: var(--e-2);
+}
+
+.parte {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--fuente-mono);
+  font-size: 11px;
+  color: var(--gris-texto);
+}
+
+.parte input {
+  width: 52px;
+  min-height: 28px;
+  padding: 2px 4px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: var(--lcd);
+  color: var(--ambar);
+  font-family: var(--fuente-mono);
+  font-size: 12px;
+}
+
+.parte input:focus-visible {
+  outline: 2px solid var(--ambar);
+  outline-offset: 1px;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNoteEvent } from '@impromptu/core';
-import { ARCOIRIS_12, colorSegunModo, mezclar } from './colores';
+import { ARCOIRIS_12, colorSegunModo, hexAHsl, hslAHex, mezclar } from './colores';
 import type { AjustesColor } from './colores';
 
 const colores = { right: '#FF9F1C', left: '#E8E4DC', unassigned: '#9A968C' };
@@ -48,5 +48,20 @@ describe('colores de las notas (pedido 65)', () => {
     const a = { ...base, modo: 'azar' as const };
     const n = nota(60);
     expect(colorSegunModo(n, a)).toBe(colorSegunModo(n, a));
+  });
+});
+
+describe('tono, saturación y luz (pedido 65)', () => {
+  it('ida y vuelta sin perder el color', () => {
+    for (const hex of ['#FF9F1C', '#6E9BEA', '#2FD98F', '#000000', '#FFFFFF', '#9A968C']) {
+      const vuelta = hslAHex(hexAHsl(hex));
+      const [a, b] = [parseInt(hex.slice(1), 16), parseInt(vuelta.slice(1), 16)];
+      for (const corr of [16, 8, 0])
+        expect(Math.abs(((a >> corr) & 255) - ((b >> corr) & 255))).toBeLessThanOrEqual(3);
+    }
+  });
+  it('valores conocidos', () => {
+    expect(hexAHsl('#FF0000')).toEqual({ h: 0, s: 100, l: 50 });
+    expect(hslAHex({ h: 120, s: 100, l: 50 })).toBe('#00FF00');
   });
 });

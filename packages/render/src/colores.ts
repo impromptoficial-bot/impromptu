@@ -115,3 +115,49 @@ export function colorSegunModo(note: NoteEvent, ajustes: AjustesColor, pista = 0
       return noteColor(note, colores);
   }
 }
+
+/** Pedido 65: tono (0–360), saturación y luz (0–100), como el selector de SeeMusic. */
+export interface Hsl {
+  h: number;
+  s: number;
+  l: number;
+}
+
+export function hexAHsl(hex: string): Hsl {
+  const [r, g, b] = hexRgb(hex).map((v) => v / 255) as [number, number, number];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  let h = 0;
+  let s = 0;
+  if (d > 0) {
+    s = d / (1 - Math.abs(2 * l - 1));
+    if (max === r) h = 60 * (((g - b) / d) % 6);
+    else if (max === g) h = 60 * ((b - r) / d + 2);
+    else h = 60 * ((r - g) / d + 4);
+  }
+  return { h: Math.round((h + 360) % 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+
+export function hslAHex({ h, s, l }: Hsl): string {
+  const S = Math.max(0, Math.min(100, s)) / 100;
+  const L = Math.max(0, Math.min(100, l)) / 100;
+  const H = (((h % 360) + 360) % 360) / 60;
+  const c = (1 - Math.abs(2 * L - 1)) * S;
+  const x = c * (1 - Math.abs((H % 2) - 1));
+  const m = L - c / 2;
+  const [r, g, b] =
+    H < 1
+      ? [c, x, 0]
+      : H < 2
+        ? [x, c, 0]
+        : H < 3
+          ? [0, c, x]
+          : H < 4
+            ? [0, x, c]
+            : H < 5
+              ? [x, 0, c]
+              : [c, 0, x];
+  return aHex((r + m) * 255, (g + m) * 255, (b + m) * 255);
+}

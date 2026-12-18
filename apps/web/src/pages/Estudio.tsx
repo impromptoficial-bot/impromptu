@@ -14,6 +14,8 @@ import {
   Volume2,
   VolumeX,
   MonitorPlay,
+  EyeOff,
+  Eye,
 } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent } from 'react';
@@ -154,6 +156,7 @@ export function Estudio() {
 
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [soloVisual, setSoloVisual] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   // App de escritorio: bienvenida al abrir (la animación del logo la hace Inicio, antes).
@@ -294,10 +297,21 @@ export function Estudio() {
 
   const noteCount = take?.tracks.reduce((n, t) => n + t.notes.length, 0) ?? 0;
 
+  // Esc vuelve a mostrar la interfaz.
+  useEffect(() => {
+    if (!soloVisual) return;
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSoloVisual(false);
+    };
+    window.addEventListener('keydown', alTeclear);
+    return () => window.removeEventListener('keydown', alTeclear);
+  }, [soloVisual]);
+
   return (
     <div
       className={styles.estudio}
       data-arrastrando={dragging}
+      data-solo-visual={soloVisual}
       onDragOver={(e) => {
         e.preventDefault();
         setDragging(true);
@@ -359,6 +373,12 @@ export function Estudio() {
           >
             Guardar MIDI
           </Button>
+          {/* Pedido 65 (como SeeMusic): solo el visualizador, sin paneles; Esc la trae de vuelta. */}
+          <IconButton
+            label="Ocultar la interfaz"
+            icon={<EyeOff />}
+            onClick={() => setSoloVisual(true)}
+          />
           <Button
             icon={<Film />}
             disabled={!take}
@@ -573,6 +593,13 @@ export function Estudio() {
         </aside>
       </div>
 
+      {soloVisual && (
+        <div className={styles.mostrarInterfaz}>
+          <Button icon={<Eye />} onClick={() => setSoloVisual(false)}>
+            Mostrar la interfaz
+          </Button>
+        </div>
+      )}
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
       {welcome && (
         <Welcome

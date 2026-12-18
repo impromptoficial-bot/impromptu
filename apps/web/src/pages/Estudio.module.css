@@ -384,3 +384,31 @@
     animation: none;
   }
 }
+
+/* Pedido 65: solo el visualizador (sin barra, paneles, línea de tiempo ni transporte). */
+.estudio[data-solo-visual='true'] {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.estudio[data-solo-visual='true'] > :not(.cuerpo):not(.mostrarInterfaz),
+.estudio[data-solo-visual='true'] .panel {
+  display: none;
+}
+
+.estudio[data-solo-visual='true'] .cuerpo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mostrarInterfaz {
+  position: fixed;
+  top: calc(var(--e-3) + env(safe-area-inset-top, 0px));
+  right: var(--e-3);
+  z-index: 30;
+  opacity: 0.35;
+  transition: opacity 200ms ease;
+}
+
+.mostrarInterfaz:hover,
+.mostrarInterfaz:focus-within {
+  opacity: 1;
+}
