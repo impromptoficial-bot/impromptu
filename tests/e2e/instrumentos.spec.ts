@@ -28,13 +28,10 @@ test('el estudio se abre con guitarra o batería y muestra sus opciones', async 
 
 test('la pantalla principal abre el estudio con guitarra', async ({ page }) => {
   await page.goto('/app');
-  // Pedido 46: el estudio se abre en otra pestaña.
-  const [nueva] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.getByRole('button', { name: 'Abrir con guitarra' }).click(),
-  ]);
-  await expect(nueva).toHaveURL(/instrumento=guitarra/);
-  await expect(page).toHaveURL(/\/app$/);
+  // Pedido 67: dentro de la app el estudio se abre en la misma pestaña (máximo dos pestañas).
+  await page.getByRole('button', { name: 'Abrir con guitarra' }).click();
+  await expect(page).toHaveURL(/instrumento=guitarra/);
+  await expect(page.getByRole('button', { name: /^Instrumento: Guitarra/ })).toBeVisible();
 });
 
 test('se bajan los sonidos grabados del instrumento elegido (pedido 25)', async ({

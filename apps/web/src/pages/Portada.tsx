@@ -89,7 +89,7 @@ export function Portada() {
                 variant="primary"
                 className="ui-aparece-tecla"
                 style={delay(7)}
-                onClick={() => abrirPantalla('/estudio?instrumento=piano', navigate)}
+                onClick={() => void navigate('/estudio?instrumento=piano')}
               >
                 Abrir el estudio
               </Button>
@@ -110,7 +110,7 @@ export function Portada() {
               <Button
                 className="ui-aparece-tecla"
                 style={delay(8)}
-                onClick={() => abrirPantalla('/estudio?instrumento=guitarra', navigate)}
+                onClick={() => void navigate('/estudio?instrumento=guitarra')}
               >
                 Abrir con guitarra
               </Button>
@@ -124,7 +124,7 @@ export function Portada() {
               <Button
                 className="ui-aparece-tecla"
                 style={delay(9)}
-                onClick={() => abrirPantalla('/estudio?instrumento=bateria', navigate)}
+                onClick={() => void navigate('/estudio?instrumento=bateria')}
               >
                 Abrir con batería
               </Button>
