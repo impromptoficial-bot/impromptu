@@ -80,6 +80,8 @@ class Renderizador {
         val colorDerecha: Int = 0xFFFF9F1C.toInt(),
         val colorIzquierda: Int = 0xFFE8E4DC.toInt(),
         val redondeo: Float = 0.3f,
+        /** Pedido 63: guitarra y bajo con el mástil en perspectiva. */
+        val perspectiva: Boolean = true,
     )
 
     private val pintor = PintorNotas()
@@ -228,6 +230,10 @@ class Renderizador {
     private var notasRasgueo: List<Nota>? = null
     private var golpes: List<Rasgueo.Golpe> = emptyList()
     private val camino = android.graphics.Path()
+    private val perspectiva = android.graphics.Matrix()
+    /** Pedido 63: la púa sigue a la última cuerda que sonó. */
+    private var cuerdaPua: Int? = null
+    private var puaY: Float? = null
 
     private val colorCuerda = longArrayOf(0xFFFF9F1C, 0xFFFFD27A, 0xFFE8E4DC, 0xFF7FD1B9, 0xFF6FA8FF, 0xFFC58BFF)
 
@@ -259,6 +265,8 @@ class Renderizador {
         if (!bateria && notasTrastes !== notas) {
             notasTrastes = notas
             maxTraste = notas.maxOfOrNull { it.traste ?: 0 } ?: 0
+            cuerdaPua = null
+            puaY = null
         }
         // Panel de rasgueo a la derecha (pedido 31): el mástil deja esa franja.
         if (op.instrumento == Instrumento.Guitarra && notasRasgueo !== notas) {
@@ -267,6 +275,20 @@ class Renderizador {
         }
         val conPanel = op.instrumento == Instrumento.Guitarra && op.rasgueo && golpes.isNotEmpty() && !op.subiendo
         val anchoMastil = if (conPanel) ancho * 0.91f else ancho
+        // Pedido 63 (como Whammy): guitarra y bajo en perspectiva; todo el mástil se aleja hacia
+        // arriba. El panel de rasgueo queda derecho.
+        val enPerspectiva = !bateria && op.perspectiva
+        if (enPerspectiva) {
+            val centro = anchoMastil / 2
+            val medio = ancho * 0.42f / 2
+            perspectiva.setPolyToPoly(
+                floatArrayOf(0f, 0f, ancho, 0f, ancho, alto, 0f, alto), 0,
+                floatArrayOf(centro - medio, 0f, centro + medio, 0f, ancho, alto, 0f, alto), 0,
+                4,
+            )
+            c.save()
+            c.concat(perspectiva)
+        }
         val columnas = if (bateria) Bateria.PIEZAS.size else minOf(22, maxOf(12, maxTraste + 2)) + 1
         val col = anchoMastil / columnas
         val sub = col / cuerdas
@@ -323,7 +345,10 @@ class Renderizador {
                 c.drawCircle(rect.centerX(), cy, d / 2, pinta)
                 textoCarril.textSize = d * (if (traste > 9) 0.5f else 0.6f)
                 textoCarril.color = if (cuerda in 1..3) 0xFF1C1C1A.toInt() else 0xFFF5F2EC.toInt()
-                c.drawText(traste.toString(), rect.centerX(), cy + textoCarril.textSize * 0.35f, textoCarril)
+                // Pedido 56: la técnica delante del traste, como en la tablatura (h7, p5, /9, t15).
+                val etiqueta = (n.tecnica?.let { com.mamutherd.impromptu.instrumentos.Tecnicas.SIMBOLO[it] } ?: "") + traste
+                if (etiqueta.length > 2) textoCarril.textSize = d * 0.42f
+                c.drawText(etiqueta, rect.centerX(), cy + textoCarril.textSize * 0.35f, textoCarril)
             }
             if (n.inicio <= t && fin > t) activas[traste * cuerdas + (cuerda - 1)] = color
         }
@@ -365,9 +390,43 @@ class Renderizador {
                 val cuerda = clave % cuerdas + 1
                 pinta.color = color.toInt()
                 c.drawCircle((traste + 0.5f) * col, fila(cuerda), minOf(col * 0.38f, altoBase / cuerdas * 0.42f), pinta)
+                // Pedido 63: la cuerda que suena vibra y se enciende desde el traste pisado.
+                val y = fila(cuerda)
+                val amplitud = minOf(altoBase / cuerdas * 0.16f, 6f * escala.coerceAtLeast(0.5f))
+                camino.reset()
+                val desdeX = traste * col
+                val tramos = 40
+                for (k in 0..tramos) {
+                    val u = k.toFloat() / tramos
+                    val x = desdeX + (anchoMastil - desdeX) * u
+                    val yy = y + kotlin.math.sin(u * Math.PI).toFloat() * kotlin.math.sin(u * Math.PI * 6 + t * 60).toFloat() * amplitud
+                    if (k == 0) camino.moveTo(x, yy) else camino.lineTo(x, yy)
+                }
+                pinta.style = Paint.Style.STROKE
+                pinta.strokeWidth = maxOf(2f, altoBase / 90f)
+                c.drawPath(camino, pinta)
+                pinta.style = Paint.Style.FILL
+                cuerdaPua = cuerda
+            }
+            // La púa: va hacia la última cuerda que sonó, cerca del final del mástil (guitarra).
+            val cp = cuerdaPua
+            if (cp != null && op.instrumento == Instrumento.Guitarra) {
+                val destino = fila(cp)
+                puaY = puaY?.let { it + (destino - it) * 0.25f } ?: destino
+                val px = anchoMastil - col * 0.55f
+                val lado = minOf(col * 0.42f, altoBase / cuerdas * 1.1f)
+                val py = puaY!! - lado * 0.15f
+                camino.reset()
+                camino.moveTo(px - lado * 0.5f, py - lado * 0.45f)
+                camino.lineTo(px + lado * 0.5f, py - lado * 0.45f)
+                camino.lineTo(px, py + lado * 0.6f)
+                camino.close()
+                pinta.color = 0xFFFF9F1C.toInt()
+                c.drawPath(camino, pinta)
             }
         }
         c.drawRect(0f, tope, ancho, tope + 3f, ambar)
+        if (enPerspectiva) c.restore()
         if (conPanel) dibujarPanelRasgueo(c, anchoMastil, ancho, alto, tope, pps, t, escala)
     }
 

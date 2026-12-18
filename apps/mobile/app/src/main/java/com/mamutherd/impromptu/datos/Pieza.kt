@@ -17,6 +17,8 @@ data class Nota(
     /** Guitarra y bajo (fase 9): cuerda (1 la más aguda) y traste. */
     val cuerda: Int? = null,
     val traste: Int? = null,
+    /** Pedido 56: técnica de guitarra (hammer, pull, slide-arriba, slide-abajo, tap, bend). */
+    val tecnica: String? = null,
 )
 
 enum class TipoPedal(val cc: Int, val clave: String) {
@@ -87,6 +89,7 @@ data class Pieza(
                 n.dedo?.let { put("dedo", it) }
                 n.cuerda?.let { put("cuerda", it) }
                 n.traste?.let { put("traste", it) }
+                n.tecnica?.let { put("tecnica", it) }
             })
         })
         put("pedales", JSONArray().apply {
@@ -144,6 +147,7 @@ data class Pieza(
                         dedo = if (n.has("dedo")) n.getInt("dedo") else null,
                         cuerda = if (n.has("cuerda")) n.getInt("cuerda") else null,
                         traste = if (n.has("traste")) n.getInt("traste") else null,
+                        tecnica = if (n.has("tecnica")) n.getString("tecnica") else null,
                     )
                 },
                 pedales = List(ps.length()) { i ->

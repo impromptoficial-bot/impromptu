@@ -79,6 +79,7 @@ object Impromptu {
             colorDerecha = ajustes.getInt("colorDerecha", 0xFFFF9F1C.toInt()),
             colorIzquierda = ajustes.getInt("colorIzquierda", 0xFFE8E4DC.toInt()),
             redondeo = ajustes.getFloat("redondeo", 0.3f),
+            perspectiva = ajustes.getBoolean("perspectiva", true),
         )
     }
 

@@ -94,7 +94,7 @@ fun GrabarPantalla(nav: Navegador) {
         val (grabadas, pedalesGrabados) = g.terminar()
         if (grabadas.isEmpty()) return
         // Guitarra y bajo: cada nota con cuerda y traste; sin pedal fuera del piano.
-        val notas = if (instrumento.cuerdas) Guitarra.asignar(grabadas, Guitarra.afinacion(instrumento, Impromptu.conversiones.afinacionGuitarra)) else grabadas
+        val notas = if (instrumento.cuerdas) com.mamutherd.impromptu.instrumentos.Tecnicas.marcar(Guitarra.asignar(grabadas, Guitarra.afinacion(instrumento, Impromptu.conversiones.afinacionGuitarra))) else grabadas
         val pedales = if (instrumento == Instrumento.Piano) pedalesGrabados else emptyList()
         val p = Impromptu.piezas.nueva(Impromptu.piezas.siguienteTitulo("Grabación"), Origen.Teclado, notas, pedales, instrumento.clave)
         Impromptu.piezas.guardar(p)

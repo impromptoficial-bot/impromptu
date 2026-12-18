@@ -46,6 +46,7 @@ fun AjustesPantalla(nav: Navegador) {
     var sensibilidad by remember { mutableDoubleStateOf(prefs.getFloat("sensibilidadBateria", 1f).toDouble()) }
     var vistaBateria by remember { mutableStateOf(prefs.getString("vistaBateria", "carriles") ?: "carriles") }
     var rasgueo by remember { mutableStateOf(prefs.getBoolean("rasgueo", true)) }
+    var perspectiva by remember { mutableStateOf(prefs.getBoolean("perspectiva", true)) }
     var separar by remember { mutableStateOf(prefs.getBoolean("separar", true)) }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -90,6 +91,16 @@ fun AjustesPantalla(nav: Navegador) {
                         Chip(texto, rasgueo == v, {
                             rasgueo = v
                             prefs.edit().putBoolean("rasgueo", v).apply()
+                        })
+                    }
+                }
+                // Pedido 63: guitarra y bajo con el mástil en perspectiva (como Whammy).
+                Etiqueta("Mástil en perspectiva", Modifier.padding(top = 12.dp, bottom = 6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((texto, v) in listOf("Sí" to true, "No" to false)) {
+                        Chip(texto, perspectiva == v, {
+                            perspectiva = v
+                            prefs.edit().putBoolean("perspectiva", v).apply()
                         })
                     }
                 }

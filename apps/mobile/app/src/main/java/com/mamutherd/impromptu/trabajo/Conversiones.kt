@@ -249,7 +249,7 @@ class Conversiones(
             Volumen.normalizar(audio)
             val bp = basicPitch ?: BasicPitch(Modelos.sesion(context, "basic-pitch.onnx")).also { basicPitch = it }
             val crudas = bp.transcribir(audio, Umbrales.CUERDAS) { t.avance.actualizar(it.toDouble(), System.currentTimeMillis()) }
-            Guitarra.asignar(crudas, Guitarra.afinacion(t.instrumento, afinacionGuitarra))
+            com.mamutherd.impromptu.instrumentos.Tecnicas.marcar(Guitarra.asignar(crudas, Guitarra.afinacion(t.instrumento, afinacionGuitarra)))
         }
         if (!job.isActive) throw CancellationException()
         t.etapa = Etapa.Armando
