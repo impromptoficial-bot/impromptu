@@ -130,3 +130,12 @@ test('ocultar la interfaz y escribir un color con números (pedido 65)', async (
   await page.keyboard.press('Escape');
   await expect(ajustes).toBeVisible();
 });
+
+test('opacidad del video de las manos (pedido 65)', async ({ page }, info) => {
+  test.skip(info.project.name === 'celular', 'El estudio de escritorio');
+  await page.goto('/estudio?instrumento=piano');
+  const ajustes = page.getByRole('complementary', { name: 'Ajustes del visualizador' });
+  await expect(ajustes.getByRole('slider', { name: 'Opacidad del video' })).toHaveCount(0);
+  await ajustes.getByRole('radio', { name: 'Cámara en recuadro' }).click();
+  await expect(ajustes.getByRole('slider', { name: 'Opacidad del video' })).toBeVisible();
+});

@@ -141,6 +141,8 @@ export interface VisualProject {
     colorModo?: 'mano' | 'division' | 'pista' | 'canal' | 'nota12' | 'degradado' | 'azar';
     /** Tecla MIDI que separa las manos en el modo "división" (de ella para arriba, derecha). */
     teclaDivision?: number;
+    /** Pedido 65 (como SeeMusic): opacidad del video de las manos, 0 a 100 (sin valor: 100). */
+    videoOpacidad?: number;
   };
   background?: { kind: 'color' | 'image' | 'video' | 'blur'; value: string };
 }

@@ -192,6 +192,15 @@ export function SettingsPanel() {
           })
         }
       />
+      {settings.layout !== 'visualizer' && settings.background?.kind !== 'color' && (
+        <Slider
+          label="Opacidad del video"
+          max={100}
+          value={settings.estilo?.videoOpacidad ?? 100}
+          onChange={(videoOpacidad) => setEstilo({ videoOpacidad })}
+          format={(v) => `${v} %`}
+        />
+      )}
       {settings.layout === 'background' && (
         <>
           <Chips

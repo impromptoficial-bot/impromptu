@@ -1258,6 +1258,8 @@ export class Visualizer {
       (layout === 'background' && (background?.kind === 'video' || background?.kind === 'blur'));
     if (!wantsVideo) return;
 
+    // Pedido 65: qué tan visible queda el video de las manos.
+    sprite.alpha = Math.max(0, Math.min(1, (this.settings.estilo?.videoOpacidad ?? 100) / 100));
     // Copiar el cuadro a un lienzo propio (hasta 1920 px de ancho) y subirlo a la GPU.
     const cw = Math.min(1920, fw);
     const ch = Math.round((fh * cw) / fw);
