@@ -188,6 +188,9 @@ export class Visualizer {
   private readonly nucleoPool: Pool<Sprite>;
   /** Estilos de nota con volumen (pedido 64): vidrio, bloque, gema, oro, diamante, luz, claro, chispa. */
   private readonly pintor = new PintorNotas();
+  /** Pedido 63: la púa sigue a la última cuerda que sonó (y se mueve con suavidad). */
+  private cuerdaPua: number | null = null;
+  private puaY: number | null = null;
   /**
    * Pedido 63 (Jacobo, al ver Whammy): en guitarra y bajo, la zona de las notas se ve en
    * perspectiva, alejándose hacia arriba, y llega derecha al mástil. Se dibuja en una textura y
@@ -433,6 +436,8 @@ export class Visualizer {
     this.direction = 'fall';
     this.carriles = take ? carriles(take.tracks, instrumentoDe(take)) : null;
     this.pistaDe.clear();
+    this.cuerdaPua = null;
+    this.puaY = null;
     take?.tracks.forEach((pista, i) => pista.notes.forEach((n) => this.pistaDe.set(n.id, i)));
     this.index = this.carriles
       ? indexNotes([
@@ -1888,6 +1893,12 @@ export class Visualizer {
       }
       // Cuerdas: la 1 arriba (como en la tablatura), más gruesas y entorchadas las graves.
       const fila = (cuerda: number) => top + (h * (cuerda - 0.5)) / c.cuerdas;
+      // Pedido 63 (Whammy): la cuerda que suena vibra y se enciende desde el traste pisado.
+      const sonando = new Map<number, number>();
+      for (const pitch of this.active.keys()) {
+        sonando.set((pitch % c.cuerdas) + 1, Math.floor(pitch / c.cuerdas));
+      }
+      const t = this.tiempoActual;
       for (let s = 1; s <= c.cuerdas; s++) {
         const grosor = Math.max(1, (0.6 + s * 0.35) * (h / 160));
         // Cada cuerda se tiende de izquierda a derecha, una tras otra.
@@ -1903,6 +1914,48 @@ export class Visualizer {
           color: 0xffffff,
           alpha: 0.55,
         });
+        const traste = sonando.get(s);
+        if (traste !== undefined && a >= 1) {
+          // Desde el traste pisado hasta el final del mástil: una onda que tiembla, con su color.
+          const color = this.color(COLOR_CUERDA[s - 1]!);
+          const desde = Math.max(0, traste * col);
+          const y = fila(s);
+          const amplitud = Math.min(grosor * 2.2, (h / c.cuerdas) * 0.16);
+          const tramos = 48;
+          const onda = (k: number) => {
+            const u = k / tramos;
+            // Quieta en los extremos (traste y puente), más abierta al medio.
+            return y + Math.sin(u * Math.PI) * Math.sin(u * Math.PI * 6 + t * 60) * amplitud;
+          };
+          for (const [ancho, alfa] of [
+            [grosor * 4, 0.18],
+            [grosor * 1.6, 1],
+          ] as const) {
+            g.moveTo(desde, onda(0));
+            for (let k = 1; k <= tramos; k++)
+              g.lineTo(desde + ((largo - desde) * k) / tramos, onda(k));
+            g.stroke({ width: ancho, color, alpha: alfa });
+          }
+          this.cuerdaPua = s;
+        }
+      }
+      // La púa: va hacia la cuerda que se tocó último, cerca del final del mástil.
+      if (this.cuerdaPua !== null && c.instrument === 'guitar') {
+        const destino = fila(this.cuerdaPua);
+        this.puaY = this.puaY === null ? destino : this.puaY + (destino - this.puaY) * 0.25;
+        const px = anchoMastil - col * 0.55;
+        const lado = Math.min(col * 0.42, (h / c.cuerdas) * 1.1);
+        const py = this.puaY - lado * 0.15;
+        g.poly([
+          px - lado * 0.5,
+          py - lado * 0.45,
+          px + lado * 0.5,
+          py - lado * 0.45,
+          px,
+          py + lado * 0.6,
+        ])
+          .fill({ color: 0xff9f1c, alpha: 0.95 })
+          .stroke({ width: Math.max(1, lado * 0.06), color: 0xffd9a0, alpha: 0.9 });
       }
       // Donde se pisa ahora: un brillo con el color de la cuerda y un centro claro.
       for (const pitch of this.active.keys()) {

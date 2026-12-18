@@ -1,7 +1,7 @@
 # Graph Report - impromptu  (2026-12-17)
 
 ## Corpus Check
-- 335 files · ~209,418 words
+- 335 files · ~209,799 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 236 file(s) not represented in the graph (top: .flac 175, .css 36, .xml 8)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e311dd81`
+- Built from commit: `1081ea79`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -71,7 +71,7 @@
 - .iniciar
 - transcribe/package.json
 - transcribe/README.md
-- .renderFrame
+- visualizer.ts
 - model.test.ts
 - Transkun.kt
 - video.ts
@@ -91,14 +91,14 @@
 - transcribeStore.ts
 - notation/src/index.ts
 - main.cts
-- LiveSession
+- midi/src/index.ts
 - DetectorBateria
 - Components.kt
 - compilerOptions
 - Estado
 - Sampler
 - Secuencia
-- visualizer.ts
+- .renderFrame
 - Transkun.kt
 - compilerOptions
 - Piano
@@ -121,7 +121,7 @@
 - export/package.json
 - MicrofonoPantalla.kt
 - web/package.json
-- Instrument
+- model.ts
 - Transport
 - Landing.tsx
 - colores.ts
@@ -141,30 +141,31 @@
 - LineaDeLectura
 - CopiarModelos
 - render/src/index.ts
-- Registro de bugs
+- Sintes
 - @impromptu/transcribe@workspace:*
-- separar/index.ts
+- Registro de bugs
 - @playwright/test
 - web/vite.config.ts
 - opensheetmusicdisplay@2.2.1
 - Pedal
-- SeparadorTest
+- scripts
 - src/worker.ts
-- notes.ts
+- liveMic.ts
 - PartituraPantalla.kt
 - Error: Impromptu se cierra en la cola de conversiones (índice -1)
-- keyboard.ts
+- AvanceSuave
 - .normalizar
-- MicrofonoPantalla.kt
+- Icono
 - PresentacionPantalla
-- scripts
+- separar/index.ts
 - Paquetes
+- SeparadorTest
+- Puente
 - HojaVideo.kt
-- Sintes
+- keyboard.ts
 - muestras.mjs
 - .asignar
 - scene.test.ts
-- Puente
 - @impromptu/export@workspace:*
 - @impromptu/render@workspace:*
 - Separador.kt
@@ -173,7 +174,6 @@
 - bateria.ts
 - edit.ts
 - MainActivity.kt
-- avance.ts
 
 ## God Nodes (most connected - your core abstractions)
 1. `Visualizer` - 66 edges
@@ -392,9 +392,9 @@ Nodes (3): Decodificar, Floats, Pcm
 Cohesion: 0.06
 Nodes (48): dependencies, @impromptu/core@workspace:*, onnxruntime-web@1.31.1, @spotify/basic-pitch@1.0.1, @tensorflow/tfjs@3.21.0, description, devDependencies, @impromptu/audio@workspace:* (+40 more)
 
-### Community 62 - ".renderFrame"
-Cohesion: 0.20
-Nodes (6): noteRect(), hexToNumber(), azar(), hashId(), lighten(), luminance()
+### Community 62 - "visualizer.ts"
+Cohesion: 0.13
+Nodes (18): KIT_REAL, COLOR_BAQUETA, installLabelFont(), labelFor(), makeBeamTexture(), makeCristalTexture(), makeEstelaTexture(), makeGlowTexture() (+10 more)
 
 ### Community 63 - "model.test.ts"
 Cohesion: 0.16
@@ -468,7 +468,7 @@ Nodes (43): posiciones(), BarraEdicion, Edicion, editar(), estilosEditor(), FIGU
 Cohesion: 0.29
 Nodes (8): createSplash(), createWindow(), ADR-0018, inside(), ISOLATION, menu(), send(), serve()
 
-### Community 83 - "LiveSession"
+### Community 83 - "midi/src/index.ts"
 Cohesion: 0.07
 Nodes (27): conInstrumento(), liveNow(), LiveSession, Clicker, App de Android NATIVA (decidido por Jacobo, 2026-11-17; construida el 2026-11-18, ADR-019, sin verificar en un celular), Decisiones de Jacobo abiertas, Lo que dijo Jacobo al probar la app nativa (2026-11-18), Lo que queda (resumen al 2026-11-17) (+19 more)
 
@@ -492,9 +492,9 @@ Nodes (3): Salamander, Sampler, Voz
 Cohesion: 0.13
 Nodes (3): E, Motor, Secuencia
 
-### Community 90 - "visualizer.ts"
-Cohesion: 0.13
-Nodes (18): KIT_REAL, COLOR_BAQUETA, installLabelFont(), labelFor(), makeBeamTexture(), makeCristalTexture(), makeEstelaTexture(), makeGlowTexture() (+10 more)
+### Community 90 - ".renderFrame"
+Cohesion: 0.20
+Nodes (6): noteRect(), hexToNumber(), azar(), hashId(), lighten(), luminance()
 
 ### Community 91 - "Transkun.kt"
 Cohesion: 0.13
@@ -576,7 +576,7 @@ Nodes (3): Iconos, C3, Tipos
 Cohesion: 0.20
 Nodes (9): @impromptu/audio@workspace:*, @impromptu/midi@workspace:*, description, @impromptu/audio, @impromptu/midi, name, private, type (+1 more)
 
-### Community 114 - "Instrument"
+### Community 114 - "model.ts"
 Cohesion: 0.12
 Nodes (19): PiezaWeb, 2026-11-16 · Fase 0 · Cimientos, note(), Strikeable, pedalDownRanges(), rangeAt(), resolveVoices(), PedalEvent (+11 more)
 
@@ -632,13 +632,9 @@ Nodes (7): CopiarModelos, compilerOptions, lib, types, extends, include, ../../t
 Cohesion: 0.10
 Nodes (27): HeroVisualizer(), ADR-0006, KeyboardRange, calibratedKeyboard(), calibratedKeyLine(), coverRect(), VideoRect, COLOR_CUERDA (+19 more)
 
-### Community 134 - "Registro de bugs"
+### Community 136 - "Registro de bugs"
 Cohesion: 0.18
 Nodes (10): sonidos(), BUG-002 · Celular: al cancelar la conversión de una grabación, la app se queda "grabando" y se traba, BUG-003 · Celular: no hay un botón claro para volver, y el "atrás" de Android cierra la app, BUG-004 · Celular: la app se cierra al convertir una grabación, BUG-005 · Celular: el video exportado sale con el audio corrido (~2 s), BUG-006 · La tablatura del bajo salía con 6 líneas y las notas en cuerdas equivocadas, BUG-007 · En la web, la batería grabada nunca se escuchaba (sonaba la sintetizada), BUGS — trampas conocidas y registro (+2 more)
-
-### Community 136 - "separar/index.ts"
-Cohesion: 0.22
-Nodes (8): PARTE_DE, SepararEtapa, separarInstrumento(), SepararMessage, SepararRequest, TranscriptionCancelled, toRate(), transcribeTranskun()
 
 ### Community 137 - "@playwright/test"
 Cohesion: 0.07
@@ -652,11 +648,15 @@ Nodes (15): devDependencies, @types/node@catalog:, @types/react@catalog:, @types
 Cohesion: 0.08
 Nodes (16): Origen, Audio, Microfono, Midi, Teclado, Pedal, Pieza, TipoPedal (+8 more)
 
+### Community 148 - "scripts"
+Cohesion: 0.20
+Nodes (10): scripts, brand:icons, build, dev, e2e, format, intro:mp4, lint (+2 more)
+
 ### Community 149 - "src/worker.ts"
 Cohesion: 0.43
 Nodes (5): post(), prepare(), run(), WorkerMessage, WorkerRequest
 
-### Community 152 - "notes.ts"
+### Community 152 - "liveMic.ts"
 Cohesion: 0.36
 Nodes (3): LiveListener, resample(), MODEL_RATE
 
@@ -668,11 +668,11 @@ Nodes (5): BarraVideo(), compartirArchivo(), compartirTexto(), PartituraPantalla
 Cohesion: 0.40
 Nodes (4): Arreglo sugerido, Causa (probable), El error, Error: Impromptu se cierra en la cola de conversiones (índice -1)
 
-### Community 157 - "keyboard.ts"
-Cohesion: 0.53
-Nodes (4): countOutOfRange(), KEYBOARD_PRESETS, KeyboardSize, keyCount()
+### Community 157 - "AvanceSuave"
+Cohesion: 0.29
+Nodes (4): AvanceSuave, fraseDeEspera(), FRASES, textoRestante()
 
-### Community 159 - "MicrofonoPantalla.kt"
+### Community 159 - "Icono"
 Cohesion: 0.12
 Nodes (8): BotonGrabar(), Consejos(), EstadoGrabacion(), GrabadoraMic, MicrofonoPantalla(), Onda(), rememberPedirNotificaciones(), Icono()
 
@@ -680,13 +680,17 @@ Nodes (8): BotonGrabar(), Consejos(), EstadoGrabacion(), GrabadoraMic, Microfono
 Cohesion: 0.50
 Nodes (3): notasCayendo(), PresentacionPantalla(), Punto()
 
-### Community 161 - "scripts"
-Cohesion: 0.20
-Nodes (10): scripts, brand:icons, build, dev, e2e, format, intro:mp4, lint (+2 more)
+### Community 161 - "separar/index.ts"
+Cohesion: 0.22
+Nodes (8): PARTE_DE, SepararEtapa, separarInstrumento(), SepararMessage, SepararRequest, TranscriptionCancelled, toRate(), transcribeTranskun()
 
 ### Community 166 - "Paquetes"
 Cohesion: 0.12
 Nodes (5): Avance, Ia, Modelo, Paquetes, Sonido
+
+### Community 170 - "keyboard.ts"
+Cohesion: 0.53
+Nodes (4): countOutOfRange(), KEYBOARD_PRESETS, KeyboardSize, keyCount()
 
 ### Community 174 - "muestras.mjs"
 Cohesion: 0.26
@@ -716,10 +720,6 @@ Nodes (44): autoAssign(), hasNoHands(), mapNotes(), NoteMap, refinger(), removeN
 Cohesion: 0.06
 Nodes (15): Ajustes, App(), Exportar, Grabar, importarMidi(), Inicio, MainActivity, Microfono (+7 more)
 
-### Community 216 - "avance.ts"
-Cohesion: 0.29
-Nodes (4): AvanceSuave, fraseDeEspera(), FRASES, textoRestante()
-
 ## Knowledge Gaps
 - **78 isolated node(s):** `ADR-0018`, `./tsconfig.json`, `../../tsconfig.base.json`, `Presentacion`, `Partitura` (+73 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1090 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
@@ -728,17 +728,17 @@ Nodes (4): AvanceSuave, fraseDeEspera(), FRASES, textoRestante()
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Lo que dijo Jacobo al probar la app nativa (2026-11-18)` connect `LiveSession` to `LineaDeLectura`, `SeparadorTest`, `EstiloNota`?**
-  _High betweenness centrality (0.215) - this node is a cross-community bridge._
+- **Why does `Lo que dijo Jacobo al probar la app nativa (2026-11-18)` connect `midi/src/index.ts` to `LineaDeLectura`, `EstiloNota`, `SeparadorTest`?**
+  _High betweenness centrality (0.217) - this node is a cross-community bridge._
 - **What connects `ADR-0018`, `./tsconfig.json`, `../../tsconfig.base.json` to the rest of the system?**
   _78 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `ui/src/index.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.042624042624042624 - nodes in this community are weakly interconnected._
-- **Why does `GrupoTest` connect `EstiloNota` to `LiveSession`?**
-  _High betweenness centrality (0.148) - this node is a cross-community bridge._
+- **Why does `GrupoTest` connect `EstiloNota` to `midi/src/index.ts`?**
+  _High betweenness centrality (0.147) - this node is a cross-community bridge._
 - **Should `dependencies` be split into smaller, more focused modules?**
   _Cohesion score 0.14285714285714285 - nodes in this community are weakly interconnected._
-- **Why does `LineaDeLectura` connect `LineaDeLectura` to `notation/src/index.ts`, `LiveSession`, `ExportDialog`?**
+- **Why does `LineaDeLectura` connect `LineaDeLectura` to `notation/src/index.ts`, `midi/src/index.ts`, `ExportDialog`?**
   _High betweenness centrality (0.125) - this node is a cross-community bridge._
 - **Should `package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.09425287356321839 - nodes in this community are weakly interconnected._
