@@ -1,12 +1,4 @@
-import {
-  BlurFilter,
-  Container,
-  Graphics,
-  NineSliceSprite,
-  Sprite,
-  Texture,
-  TilingSprite,
-} from 'pixi.js';
+import { Container, Graphics, NineSliceSprite, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { Pool } from './pool';
 
 /**
@@ -172,7 +164,6 @@ export class PintorNotas {
     this.luces = new Pool(capa(true), nine);
     this.bandas = new Pool(capa(true), () => new TilingSprite({ texture: this.tex('banda') }));
     this.brillos = new Pool(capa(true), () => new Sprite(Texture.WHITE));
-    this.lineaBrillo.filters = [new BlurFilter({ strength: 6, quality: 2 })];
     this.lineaBrillo.blendMode = 'add';
     this.lineaNucleo.blendMode = 'add';
     this.linea.addChild(this.lineaBrillo, this.lineaNucleo);
@@ -415,8 +406,12 @@ export class PintorNotas {
       puntos.push(x, y - (2.5 + Math.abs(ola) * 1.6) * escala);
     }
     puntos.push(ancho, y);
+    // Brillo sin filtro de desenfoque (pedido 66: el desenfoque por cuadro trababa el piano):
+    // tres franjas cada vez más finas y más opacas dan el mismo resplandor.
+    g.rect(0, y - 14 * escala, ancho, 14 * escala).fill({ color, alpha: 0.08 });
+    g.rect(0, y - 8 * escala, ancho, 8 * escala).fill({ color, alpha: 0.16 });
+    g.rect(0, y - 4 * escala, ancho, 4 * escala).fill({ color, alpha: 0.3 });
     g.poly(puntos).fill({ color, alpha: 0.9 });
-    g.rect(0, y - 6 * escala, ancho, 6 * escala).fill({ color, alpha: 0.35 });
     n.poly(puntos).fill({ color: aclarar(color, 0.55), alpha: 0.85 });
   }
 

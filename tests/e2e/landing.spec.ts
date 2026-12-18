@@ -85,3 +85,22 @@ test('pantalla de carga al entrar y las descargas en la burbuja (pedido 45)', as
     'Descargando: Piano',
   );
 });
+
+test('el fondo de la portada pasa de vista con las flechas (pedido 66)', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('impromptu-intro-vista', '1'));
+  await page.goto('/');
+  const fondo = page.getByRole('group', { name: 'Vistas del fondo' });
+  await expect(fondo).toBeVisible();
+  // Cada flecha cambia la vista (comparando con la de antes: también pasa sola al terminar una vuelta).
+  const rotulo = fondo.locator('p');
+  const antes = await rotulo.innerText();
+  await fondo.getByRole('button', { name: 'Vista siguiente' }).click();
+  await expect(rotulo).not.toHaveText(antes);
+  // Mientras se desliza, las flechas esperan.
+  await page.waitForTimeout(500);
+  const despues = await rotulo.innerText();
+  await fondo.getByRole('button', { name: 'Vista anterior' }).click();
+  await expect(rotulo).not.toHaveText(despues);
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: 'test-results/capturas/portada-fondo.png' });
+});
