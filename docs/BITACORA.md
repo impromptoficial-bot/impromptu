@@ -18,7 +18,8 @@ Una entrada por sesión, la más reciente arriba.
 - Hecho (**sin verificar por Jacobo**; APK sin compilar): técnicas de guitarra y bajo (56, primera versión), máximo dos pestañas (67), fondo de la portada con flechas y deslizar y más liviano (66), cuerdas que vibran y púa (63), H S L con números y ocultar la interfaz (65). La línea de luz ya no usa filtro de desenfoque (era lo que trababa el piano).
 - Pruebas: lint, typecheck y unitarias en verde; `landing.spec.ts` (flechas del fondo), `instrumentos.spec.ts` (misma pestaña; ocultar interfaz y H S L), `fase11.spec.ts` (guitarra).
 - Competencia revisada: MuScriptor (código MIT, pesos no comerciales, ver P24), Songscription (de pago, el más fuerte), "Particella" no se encontró como app de IA.
-- Pendiente: 63 (mástil inclinado), 65 (cronómetro, Sync, opacidad del video), 60 (hoja dañada en el celular, falta captura), P24, letras de técnica sobre la nota, compilar APK e instalador cuando Jacobo diga.
+- Más tarde ese día: la técnica se ve delante del traste sobre la nota (h7, p5…), barra "Opacidad del video" y el mástil entero inclinado (63). La web no se actualizaba porque Vercel está conectado a la copia impromptoficial-bot/impromptu (6 commits atrás): hay que darle "Sync fork" o conectar Vercel al repo principal.
+- Pendiente: 65 (cronómetro, Sync), 60 (hoja dañada en el celular, falta captura), P24, letras de técnica sobre la nota, compilar APK e instalador cuando Jacobo diga.
 
 ### 2026-11-25 · Notas con volumen (SeeMusic), colores, hoja libre y BUG-008
 - Jacobo aprobó los ocho estilos de nota de la maqueta (artefacto "Notas para elegir") y pidió "arregla lo demás, no compiles el APK aún". Lista: (1) BUG-008, (2) estilos en el estudio, (3) colores (65), (4) hoja libre (61), (5) editar el pedal (58), (6) guitarra por micrófono (55), (7) guitarra en perspectiva (63), (8) celular (59, 62), (9) técnicas (56).

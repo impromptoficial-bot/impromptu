@@ -1,7 +1,7 @@
 # Graph Report - impromptu  (2026-12-17)
 
 ## Corpus Check
-- 335 files · ~210,857 words
+- 335 files · ~211,010 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 237 file(s) not represented in the graph (top: .flac 175, .css 37, .xml 8)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `81549cef`
+- Built from commit: `4f8ace94`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -48,7 +48,7 @@
 - AGENTS.md — Impromptu
 - Teclado.kt
 - vercel.json
-- Components.kt
+- Tecla
 - audio/tsconfig.json
 - core/tsconfig.json
 - export/tsconfig.json
@@ -65,20 +65,20 @@
 - render/README.md
 - desktop/README.md
 - estilos-nota.ts
-- Sintes
+- Estudio.tsx
 - export/src/export.ts
 - align.ts
 - SettingsPanel.tsx
 - transcribe/package.json
 - transcribe/README.md
-- LiveSession
+- MainActivity.kt
 - model.ts
 - video.ts
 - core/package.json
 - desktop/package.json
-- Instrumento
+- Sintes
 - notation/package.json
-- Pieza
+- LiveSession
 - mobile/package.json
 - CLAUDE.md — Impromptu (léelo SIEMPRE al empezar)
 - DESIGN — Identidad de Impromptu
@@ -97,7 +97,7 @@
 - Estado
 - Sampler
 - Secuencia
-- Estudio.tsx
+- DECISIONES (ADRs)
 - Transkun.kt
 - compilerOptions
 - Piano
@@ -107,8 +107,8 @@
 - notation/tsconfig.json
 - dev.mjs
 - Etapa
-- DECISIONES (ADRs)
-- EstiloNota
+- Pieza
+- Grupo
 - web/vite.config.ts
 - musicxml.ts
 - AudioEngine
@@ -140,7 +140,7 @@
 - main.ts
 - CopiarModelos
 - render/src/index.ts
-- Videos.kt
+- Sintes
 - @impromptu/transcribe@workspace:*
 - EstiloNota
 - @playwright/test
@@ -156,12 +156,13 @@
 - .normalizar
 - MicrofonoPantalla
 - Piezas
-- AvanceSuave
+- Videos.kt
 - Paquetes
 - Puente
 - Formato
 - HojaVideo.kt
 - scripts
+- AvanceSuave
 - muestras.mjs
 - .asignar
 - scene.test.ts
@@ -173,7 +174,6 @@
 - Exportador.kt
 - bateria.ts
 - edit.ts
-- MainActivity.kt
 
 ## God Nodes (most connected - your core abstractions)
 1. `Visualizer` - 66 edges
@@ -332,7 +332,7 @@ Nodes (5): Control, EventoMidi, Off, On, Teclado
 Cohesion: 0.25
 Nodes (7): buildCommand, framework, headers, installCommand, outputDirectory, rewrites, $schema
 
-### Community 32 - "Components.kt"
+### Community 32 - "Tecla"
 Cohesion: 0.08
 Nodes (41): formatoTiempo(), Ajustes, App(), Exportar, Grabar, Inicio, MainActivity, Microfono (+33 more)
 
@@ -372,6 +372,10 @@ Nodes (17): fallDur(), FALLING_NOTES, iconKeyX(), KEY_STYLES, keyUnderLetter(), 
 Cohesion: 0.07
 Nodes (37): CameraState, CameraVideo, KeyboardCalibration, aclarar(), Ctx, DELGADEZ, dibujar(), esEstiloNuevo() (+29 more)
 
+### Community 54 - "Estudio.tsx"
+Cohesion: 0.12
+Nodes (30): ASPECTS, ESCUCHAR, Estudio(), NOMBRE_HOJA, ScoreTab, SPEEDS, tabsPara(), EditBar() (+22 more)
+
 ### Community 55 - "export/src/export.ts"
 Cohesion: 0.21
 Nodes (26): chooseFormat(), DecodedFrame, ExportError, ExportFailure, ExportOptions, ExportProgress, ExportResult, exportVideo() (+18 more)
@@ -387,6 +391,10 @@ Nodes (22): useAudio, AFINACIONES_UI, BACKGROUNDS, BRILLO_DE, CalidadDelPiano(),
 ### Community 60 - "transcribe/package.json"
 Cohesion: 0.08
 Nodes (32): dependencies, @impromptu/core@workspace:*, onnxruntime-web@1.31.1, @spotify/basic-pitch@1.0.1, @tensorflow/tfjs@3.21.0, description, devDependencies, @impromptu/audio@workspace:* (+24 more)
+
+### Community 62 - "MainActivity.kt"
+Cohesion: 0.07
+Nodes (4): importarMidi(), notasCayendo(), PresentacionPantalla(), Punto()
 
 ### Community 63 - "model.ts"
 Cohesion: 0.08
@@ -404,17 +412,13 @@ Nodes (14): description, devDependencies, typescript@catalog:, vitest@catalog:, 
 Cohesion: 0.05
 Nodes (38): build, appId, copyright, directories, extraResources, files, nsis, productName (+30 more)
 
-### Community 68 - "Instrumento"
+### Community 68 - "Sintes"
 Cohesion: 0.10
 Nodes (14): BancoGrabado, Capa, Manifiesto, Muestras, Zona, Sintes, Timbre, Acero (+6 more)
 
 ### Community 69 - "notation/package.json"
 Cohesion: 0.11
 Nodes (21): dependencies, @impromptu/core@workspace:*, description, devDependencies, @impromptu/midi@workspace:*, @types/node@catalog:, typescript@catalog:, vitest@catalog: (+13 more)
-
-### Community 70 - "Pieza"
-Cohesion: 0.15
-Nodes (6): Origen, Audio, Microfono, Midi, Teclado, Pieza
 
 ### Community 71 - "mobile/package.json"
 Cohesion: 0.10
@@ -480,9 +484,9 @@ Nodes (7): Bajando, Estado, Fallo, Instalacion, Lista, PreparandoIa, Quieta
 Cohesion: 0.20
 Nodes (3): Salamander, Sampler, Voz
 
-### Community 90 - "Estudio.tsx"
-Cohesion: 0.12
-Nodes (30): ASPECTS, ESCUCHAR, Estudio(), NOMBRE_HOJA, ScoreTab, SPEEDS, tabsPara(), EditBar() (+22 more)
+### Community 90 - "DECISIONES (ADRs)"
+Cohesion: 0.11
+Nodes (18): ADR-001 · Web primero, una sola base de código, ADR-002 · Todo se procesa en el equipo del usuario, ADR-004 · Exportación por render offline determinista, ADR-005 · PixiJS para el visualizador, ADR-006 · Identidad C3 · Consola ámbar, ADR-007 · Licencias no comerciales fuera del núcleo, ADR-008 · Tres productos: web, PC y celular instalable, sin conexión, ADR-010 · Estilo y brillo de las notas en `VisualProject.effects` (+10 more)
 
 ### Community 91 - "Transkun.kt"
 Cohesion: 0.10
@@ -520,11 +524,11 @@ Nodes (11): electron, require, desktopEnv, inherited, installer, r, require, and
 Cohesion: 0.15
 Nodes (11): Etapa, Armando, Descargando, Escuchando, Esperando, Leyendo, Preparando, Separando (+3 more)
 
-### Community 101 - "DECISIONES (ADRs)"
-Cohesion: 0.11
-Nodes (18): ADR-001 · Web primero, una sola base de código, ADR-002 · Todo se procesa en el equipo del usuario, ADR-004 · Exportación por render offline determinista, ADR-005 · PixiJS para el visualizador, ADR-006 · Identidad C3 · Consola ámbar, ADR-007 · Licencias no comerciales fuera del núcleo, ADR-008 · Tres productos: web, PC y celular instalable, sin conexión, ADR-010 · Estilo y brillo de las notas en `VisualProject.effects` (+10 more)
+### Community 101 - "Pieza"
+Cohesion: 0.15
+Nodes (6): Origen, Audio, Microfono, Midi, Teclado, Pieza
 
-### Community 102 - "EstiloNota"
+### Community 102 - "Grupo"
 Cohesion: 0.15
 Nodes (7): Grupo, Convertidas, Grabadas, Midi, Todo, Videos, GrupoTest
 
@@ -704,10 +708,6 @@ Nodes (7): Bandas, bandas(), caida(), detectarBateria(), fft(), Golpe, golpesEnB
 Cohesion: 0.07
 Nodes (41): autoAssign(), hasNoHands(), mapNotes(), NoteMap, refinger(), removeNotes(), resizeNotes(), setFinger() (+33 more)
 
-### Community 214 - "MainActivity.kt"
-Cohesion: 0.07
-Nodes (4): importarMidi(), notasCayendo(), PresentacionPantalla(), Punto()
-
 ## Knowledge Gaps
 - **78 isolated node(s):** `ADR-0018`, `./tsconfig.json`, `../../tsconfig.base.json`, `Presentacion`, `Partitura` (+73 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1093 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
@@ -716,17 +716,17 @@ Nodes (4): importarMidi(), notasCayendo(), PresentacionPantalla(), Punto()
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Lo que dijo Jacobo al probar la app nativa (2026-11-18)` connect `Lo que queda (resumen al 2026-11-17)` to `Estudio.tsx`, `main.ts`, `colores.ts`, `EstiloNota`?**
-  _High betweenness centrality (0.235) - this node is a cross-community bridge._
+- **Why does `Lo que dijo Jacobo al probar la app nativa (2026-11-18)` connect `Lo que queda (resumen al 2026-11-17)` to `Estudio.tsx`, `main.ts`, `colores.ts`, `Grupo`?**
+  _High betweenness centrality (0.229) - this node is a cross-community bridge._
 - **What connects `ADR-0018`, `./tsconfig.json`, `../../tsconfig.base.json` to the rest of the system?**
   _78 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `ui/src/index.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.08170731707317073 - nodes in this community are weakly interconnected._
-- **Why does `GrupoTest` connect `EstiloNota` to `Lo que queda (resumen al 2026-11-17)`?**
-  _High betweenness centrality (0.157) - this node is a cross-community bridge._
+- **Why does `GrupoTest` connect `Grupo` to `Lo que queda (resumen al 2026-11-17)`?**
+  _High betweenness centrality (0.156) - this node is a cross-community bridge._
 - **Should `dependencies` be split into smaller, more focused modules?**
   _Cohesion score 0.14285714285714285 - nodes in this community are weakly interconnected._
-- **Why does `SeparadorTest` connect `Lo que queda (resumen al 2026-11-17)` to `InstrumentosTest.kt`?**
+- **Why does `Pieza` connect `Pieza` to `Piezas`, `Tecla`, `Exportador.kt`, `Grupo`, `Nota`, `Pedal`, `Smf`, `MicrofonoPantalla.kt`, `.iniciar`, `Motor.kt`, `InicioPantalla.kt`, `Impromptu`?**
   _High betweenness centrality (0.080) - this node is a cross-community bridge._
 - **Should `package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.09425287356321839 - nodes in this community are weakly interconnected._

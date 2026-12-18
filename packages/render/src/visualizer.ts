@@ -1024,14 +1024,23 @@ export class Visualizer {
    */
   private aplicarPerspectiva(): void {
     const stage = this.app.stage;
+    // Lo que también se inclina con el mástil (pedido 63): el mástil, los brillos y las chispas.
+    const conMastil = [this.keys, this.glowLayer, this.humoLayer, this.sparkLayer];
     if (!this.conPerspectiva()) {
       if (this.zonaNotas.parent !== stage) stage.addChildAt(this.zonaNotas, 1);
+      if (this.keys.parent !== stage) {
+        // Vuelven a su lugar: el mástil tras el contorno de selección; lo demás tras la línea de luz.
+        stage.addChildAt(this.keys, stage.getChildIndex(this.selectionOutline) + 1);
+        let i = stage.getChildIndex(this.pintor.linea) + 1;
+        for (const capa of conMastil.slice(1)) stage.addChildAt(capa, i++);
+      }
       if (this.plano) this.plano.visible = false;
       return;
     }
+    for (const capa of conMastil) if (capa.parent !== this.zonaNotas) this.zonaNotas.addChild(capa);
     const L = this.layout;
     const ancho = Math.max(1, Math.round(L.width));
-    const alto = Math.max(1, Math.round(L.keyLineY));
+    const alto = Math.max(1, Math.round(L.height));
     if (!this.rtPlano || this.rtPlano.width !== ancho || this.rtPlano.height !== alto) {
       this.rtPlano?.destroy(true);
       this.rtPlano = RenderTexture.create({
@@ -1053,8 +1062,8 @@ export class Visualizer {
       clear: true,
       clearColor: [0, 0, 0, 0],
     });
-    // Arriba, el plano se angosta hacia el centro; abajo llega entero al mástil.
-    const arriba = 0.5;
+    // Arriba, el plano se angosta hacia el centro; abajo, con el mástil, queda entero.
+    const arriba = 0.42;
     // La fuga va al centro del mástil (sin el panel de rasgueo de la derecha).
     const conPanel = this.rasgueos.length > 0 && this.settings.show.strums !== false;
     const centro = (ancho * (conPanel ? 1 - PANEL_RASGUEO : 1)) / 2;

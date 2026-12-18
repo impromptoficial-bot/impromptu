@@ -245,7 +245,7 @@ export function SettingsPanel() {
           </p>
           {/* Pedido 63: las notas vienen desde lejos, como por un mástil que se aleja. */}
           <Switch
-            label="Notas en perspectiva"
+            label="Mástil en perspectiva"
             checked={settings.show.perspectiva !== false}
             onChange={(perspectiva) => setSettings({ show: { ...settings.show, perspectiva } })}
           />
