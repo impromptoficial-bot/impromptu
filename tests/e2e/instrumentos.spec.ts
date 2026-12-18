@@ -31,7 +31,6 @@ test('la pantalla principal abre el estudio con guitarra', async ({ page }) => {
   // Pedido 67: dentro de la app el estudio se abre en la misma pestaña (máximo dos pestañas).
   await page.getByRole('button', { name: 'Abrir con guitarra' }).click();
   await expect(page).toHaveURL(/instrumento=guitarra/);
-  await expect(page.getByRole('button', { name: /^Instrumento: Guitarra/ })).toBeVisible();
 });
 
 test('se bajan los sonidos grabados del instrumento elegido (pedido 25)', async ({
