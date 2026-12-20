@@ -2,6 +2,7 @@ import { Button, Logo, LogoIntro } from '@impromptu/ui';
 import {
   AudioLines,
   Cable,
+  Cloud,
   Download,
   Drum,
   Guitar,
@@ -9,7 +10,6 @@ import {
   Film,
   GitBranch,
   Globe,
-  Hand,
   Heart,
   Monitor,
   FileMusic,
@@ -50,7 +50,7 @@ const INSTRUMENTOS = [
     puntos: [
       'Tu teclado por USB, con sustain, sostenuto, una corda y medio pedal a la vista.',
       'Manos de colores y números de dedo para tutoriales.',
-      'Calidad del piano a elegir: hasta las 16 capas del Salamander Grand Piano.',
+      'Piano de estudio sin pérdida: el Salamander Grand original, sus 16 capas y el ruido de los apagadores al soltar.',
       'Grabación directo en la partitura mientras tocas.',
     ],
   },
@@ -107,9 +107,9 @@ const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
     text: 'Modo práctica que espera tus notas, y una vista en vivo para OBS mientras tocas.',
   },
   {
-    icon: <Hand />,
-    title: 'Hecho por un músico',
-    text: 'Gratis y de código abierto. Todo corre en tu equipo: tu música nunca sale de él.',
+    icon: <Cloud />,
+    title: 'Tu cuenta y la nube',
+    text: 'Opcional: entra con tu correo y tus piezas te siguen entre la web, la PC y el celular. Lo que ya tienes guardado no se pierde, y todo lo demás sigue corriendo en tu equipo.',
   },
 ];
 
@@ -121,7 +121,7 @@ const STEPS = [
 ] as const;
 
 const COMING = [
-  'Cuenta y nube (opcional)',
+  'Guitarra en 3D',
   'Teclado más realista',
   'Más sonidos de instrumentos',
   'IA más precisa para guitarra y batería',
@@ -382,7 +382,7 @@ export function Landing() {
           <a href={REPO} target="_blank" rel="noreferrer">
             <GitBranch aria-hidden="true" /> GitHub
           </a>
-          . Piano: Salamander Grand Piano (Alexander Holm).
+          . Piano: Salamander Grand Piano V3 (Alexander Holm, CC-BY 3.0).
         </p>
         <Link to="/acerca">Acerca de</Link>
         <Link to="/app">Abrir la app</Link>

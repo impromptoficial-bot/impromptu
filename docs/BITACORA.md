@@ -14,6 +14,12 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-20 · Compilar 0.2.0 y comprobar que no se pierdan las grabaciones del celular
+- Hecho: landing actualizado (piano de estudio, tarjeta "Tu cuenta y la nube" en lugar de "Hecho por un músico", "Guitarra en 3D" en Lo que viene, crédito CC-BY del Salamander). La lectura de piezas del celular pasó a `leerPiezas(carpeta)` (mismo comportamiento) para poder probarla; prueba nueva `PiezasViejasTest` con archivos en el formato exacto de la 0.1.0. Versión 0.2.0 (código 2) en celular y PC; APK firmado con la misma llave (se instala encima). P26 aplazado por Jacobo; lo que falta del pedido 69 quedó en PENDIENTES.
+- Pruebas: `testDebugUnitTest` PiezasViejasTest 4/4 y NubeTest 8/8; lint, typecheck y test en verde; `landing.spec.ts` 9 bien y 1 saltada; APK 0.2.0 firmado (116 MB, mismo certificado SHA-256 622d13… que la 0.1.0); instalador 0.2.0 (337 MB, lleva el piano estudio).
+- Probado por Jacobo: no (falta instalar la 0.2.0 encima de la 0.1.0 en su teléfono).
+- Pedidos del usuario no atendidos: ninguno.
+
 ### 2026-12-20 · Cuenta y nube (Supabase) y piano "estudio" (pedido 69)
 - Jacobo pidió: un piano de la mejor calidad posible para lo grabado con el micrófono; cuentas y nube en la web, la PC y el celular, sin perder lo guardado. Decidió: los dos pianos a elegir, Hugging Face para los archivos grandes, Supabase, gratis solo las piezas.
 - Hecho (**sin verificar por Jacobo**):

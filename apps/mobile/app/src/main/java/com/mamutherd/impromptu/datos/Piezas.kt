@@ -10,6 +10,16 @@ import java.util.UUID
  * Las piezas guardadas, una por archivo JSON en la memoria interna de la app. La lista es un
  * estado de Compose: las pantallas se actualizan solas al guardar o borrar.
  */
+/**
+ * Lee las piezas guardadas en la carpeta, de la más nueva a la más vieja. Entiende también los
+ * archivos de versiones anteriores de la app (sin "actualizada"): ninguna grabación se pierde al
+ * actualizar. Un archivo dañado se salta, pero no se borra.
+ */
+fun leerPiezas(carpeta: File): List<Pieza> =
+    carpeta.listFiles { f -> f.extension == "json" }.orEmpty().mapNotNull { f ->
+        runCatching { Pieza.deJson(JSONObject(f.readText())) }.getOrNull()
+    }.sortedByDescending { it.creada }
+
 class Piezas(context: Context) {
     private val carpeta = File(context.filesDir, "piezas").apply { mkdirs() }
     private val prefs = context.getSharedPreferences("piezas", Context.MODE_PRIVATE)
@@ -17,10 +27,7 @@ class Piezas(context: Context) {
     val lista = mutableStateListOf<Pieza>()
 
     init {
-        val leidas = carpeta.listFiles { f -> f.extension == "json" }.orEmpty().mapNotNull { f ->
-            runCatching { Pieza.deJson(JSONObject(f.readText())) }.getOrNull()
-        }
-        lista.addAll(leidas.sortedByDescending { it.creada })
+        lista.addAll(leerPiezas(carpeta))
     }
 
     fun buscar(id: String) = lista.firstOrNull { it.id == id }
