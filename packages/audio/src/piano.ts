@@ -24,6 +24,8 @@ const MASTER_GAIN = 0.55;
  */
 export const MAX_VOICES = 64;
 const STEAL_FADE = 0.008;
+/** Volumen del ruido del apagador: -4 dB como en el SFZ del Salamander. */
+const RUIDO_SOLTAR = 0.63;
 /** Entrada de una nota que se retoma por la mitad. */
 const CHASE_FADE = 0.012;
 
@@ -41,6 +43,10 @@ export interface LoadProgress {
 
 export interface PianoOptions {
   baseUrl?: string;
+  /** Formato de las muestras: el MP3 de siempre o el FLAC del piano "estudio" (pedido 69). */
+  ext?: 'mp3' | 'flac';
+  /** Hay ruidos de soltar la tecla (`rel1`…`rel88`, uno por tecla desde La0). */
+  soltar?: boolean;
   layers?: readonly number[];
   /** Sustain de panel en segundos (0 = apagado). Ver `Piano.panelSustain`. */
   panelSustain?: number;
@@ -57,6 +63,8 @@ export class Piano {
   private readonly buffers = new Map<string, AudioBuffer>();
   readonly output: GainNode;
   private readonly baseUrl: string;
+  private readonly ext: 'mp3' | 'flac';
+  private soltar: boolean;
   private layers: readonly number[];
   private active: ActiveVoice[] = [];
   /**
@@ -72,6 +80,8 @@ export class Piano {
     options: PianoOptions = {},
   ) {
     this.baseUrl = options.baseUrl ?? DEFAULT_SAMPLE_BASE;
+    this.ext = options.ext ?? 'mp3';
+    this.soltar = options.soltar ?? false;
     this.layers = options.layers ?? DEFAULT_LAYERS;
     this.panelSustain = Math.min(PANEL_SUSTAIN_MAX, Math.max(0, options.panelSustain ?? 0));
     this.output = context.createGain();
@@ -99,11 +109,15 @@ export class Piano {
     // Mismas capas que el estudio (pedido 33): el video suena con la calidad elegida.
     this.layers = other.layers;
     this.panelSustain = other.panelSustain;
+    this.soltar = other.soltar;
   }
 
   /** Descarga (o lee de la caché) y decodifica todas las muestras. */
   async load(onProgress?: (p: LoadProgress) => void): Promise<void> {
     const names = SAMPLED_PITCHES.flatMap((p) => this.layers.map((l) => sampleName(p, l)));
+    // Los ruidos de soltar son un extra: si alguno no baja, el piano suena igual.
+    const extras = this.soltar ? Array.from({ length: 88 }, (_, i) => `rel${i + 1}`) : [];
+    names.push(...extras);
     const total = names.length;
     let loaded = 0;
     const cache = 'caches' in globalThis ? await caches.open(CACHE_NAME) : null;
@@ -113,15 +127,19 @@ export class Piano {
 
     const worker = async () => {
       for (let name = queue.shift(); name; name = queue.shift()) {
-        const url = `${this.baseUrl}${name}.mp3`;
-        let response = await cache?.match(url);
-        if (!response) {
-          response = await fetch(url);
-          if (!response.ok) throw new Error(`No se pudo descargar ${name}`);
-          await cache?.put(url, response.clone());
+        const url = `${this.baseUrl}${name}.${this.ext}`;
+        try {
+          let response = await cache?.match(url);
+          if (!response) {
+            response = await fetch(url);
+            if (!response.ok) throw new Error(`No se pudo descargar ${name}`);
+            await cache?.put(url, response.clone());
+          }
+          const buffer = await this.context.decodeAudioData(await response.arrayBuffer());
+          this.buffers.set(name, buffer);
+        } catch (e) {
+          if (!name.startsWith('rel')) throw e;
         }
-        const buffer = await this.context.decodeAudioData(await response.arrayBuffer());
-        this.buffers.set(name, buffer);
         loaded++;
         onProgress?.({ loaded, total });
       }
@@ -165,6 +183,29 @@ export class Piano {
     source.start(at, sampleOffset);
     source.stop(releaseAt + tail.length);
     this.track({ source, gain, end: releaseAt + tail.length });
+    if (!voice.restruck) this.ruidoSoltar(note.pitch, note.velocity, releaseAt, releaseAt - at);
+  }
+
+  /**
+   * El apagador al caer sobre la cuerda (piano "estudio"): como el Salamander original, más
+   * suave cuanto más tiempo sonó la nota (rt_decay del SFZ). Con sustain de panel no hay
+   * apagador, así que no suena.
+   */
+  private ruidoSoltar(pitch: number, velocity: number, at: number, duracion: number): void {
+    if (!this.soltar || this.panelSustain > 0 || pitch < 21 || pitch > 108) return;
+    const buffer = this.buffers.get(`rel${pitch - 20}`);
+    if (!buffer) return;
+    const nivel =
+      RUIDO_SOLTAR *
+      (0.06 + 0.94 * (velocity / 127)) *
+      Math.pow(10, (-7 * Math.min(duracion, 6)) / 20);
+    if (nivel < 0.002) return;
+    const source = this.context.createBufferSource();
+    source.buffer = buffer;
+    const gain = this.context.createGain();
+    gain.gain.value = nivel;
+    source.connect(gain).connect(this.output);
+    source.start(at);
   }
 
   /** En vivo: hace sonar una tecla ya, sin saber cuándo se soltará. Devuelve null si no hay muestras. */
@@ -183,7 +224,7 @@ export class Piano {
     source.connect(gain).connect(this.output);
     source.start(at);
     this.track({ source, gain, end: Infinity });
-    return { source, gain };
+    return { source, gain, pitch, velocity, at };
   }
 
   /**
@@ -203,6 +244,8 @@ export class Piano {
     }
     const entry = this.active.find((v) => v.source === voice.source);
     if (entry) entry.end = at + tail.length;
+    if (!quick && voice.pitch !== undefined)
+      this.ruidoSoltar(voice.pitch, voice.velocity ?? 80, at, at - (voice.at ?? at));
   }
 
   /** Corta todo lo que está sonando o programado (pausar, buscar, cambiar de pieza). */
@@ -265,4 +308,8 @@ export function takeVoices(take: Take): Voice[] {
 export interface LiveVoiceHandle {
   source: AudioBufferSourceNode;
   gain: GainNode;
+  /** Para el ruido de soltar la tecla (piano "estudio"). */
+  pitch?: number;
+  velocity?: number;
+  at?: number;
 }

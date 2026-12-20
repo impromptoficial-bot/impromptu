@@ -6,6 +6,12 @@
 /** PROVISIONAL(P15): copia pública del Salamander en MP3. Mover a un espejo propio antes de v0.1. */
 export const DEFAULT_SAMPLE_BASE = 'https://tambien.github.io/Piano/audio/';
 
+/**
+ * Sonido del piano (pedido 69): el MP3 público de siempre ("clásico") o el Salamander original
+ * en FLAC sin pérdida, con los ruidos del apagador ("estudio", scripts/piano.mjs).
+ */
+export type SonidoPiano = 'clasico' | 'estudio';
+
 /** Capas de fuerza que se descargan: 5 de 16 (unos 30 MB) dan matices sin pesar tanto. */
 export const DEFAULT_LAYERS = [1, 5, 9, 13, 16] as const;
 

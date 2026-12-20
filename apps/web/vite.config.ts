@@ -97,6 +97,40 @@ function sonidos(): Plugin {
  */
 const modelsDir = process.env.IMPROMPTU_MODELS ?? 'D:/.cache/models';
 
+/**
+ * Piano "estudio" (pedido 69, scripts/piano.mjs): 154 MB que no van al repositorio. En
+ * desarrollo se sirve desde la carpeta local en /piano-estudio/; al compilar se copia solo con
+ * IMPROMPTU_INCLUIR_PIANO=1 (la app de PC lo lleva adentro). PROVISIONAL(P15/P21): la web y el
+ * celular lo bajarán de Hugging Face.
+ */
+const pianoDir = process.env.IMPROMPTU_PIANO ?? 'D:/.cache/muestras/salida/piano-estudio';
+
+function pianoEstudio(): Plugin {
+  let outDir = 'dist';
+  return {
+    name: 'impromptu-piano-estudio',
+    configResolved(config) {
+      outDir = config.build.outDir;
+    },
+    configureServer(server) {
+      server.middlewares.use('/piano-estudio/', (req, res, next) => {
+        const nombre = basename(decodeURIComponent(req.url ?? '').split('?')[0] ?? '');
+        const file = join(pianoDir, nombre);
+        if (!/^[\w-]+\.(flac|json)$/.test(nombre) || !existsSync(file)) return next();
+        res.setHeader('Content-Type', nombre.endsWith('.json') ? 'application/json' : 'audio/flac');
+        res.setHeader('Content-Length', String(statSync(file).size));
+        if (req.method === 'HEAD') return res.end();
+        createReadStream(file).pipe(res);
+      });
+    },
+    closeBundle() {
+      if (process.env.IMPROMPTU_INCLUIR_PIANO === '1' && existsSync(pianoDir)) {
+        cpSync(pianoDir, join(outDir, 'piano-estudio'), { recursive: true });
+      }
+    },
+  };
+}
+
 function localModels(): Plugin {
   return {
     name: 'impromptu-modelos-locales',
@@ -170,6 +204,7 @@ export default defineConfig({
     react(),
     spaFallback(),
     localModels(),
+    pianoEstudio(),
     sonidos(),
     devPairs(),
     VitePWA({
@@ -197,7 +232,7 @@ export default defineConfig({
         // Incluye el modelo de transcripción (json + bin) para que funcione sin conexión.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,json,bin}'],
         // Los modelos 3D (unos 28 MB) no se precargan: se bajan al elegir la guitarra en 3D.
-        globIgnores: ['**/modelos3d/**'],
+        globIgnores: ['**/modelos3d/**', '**/piano-estudio/**'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: `${base}index.html`,
         // Sonidos grabados de guitarra, bajo y batería (pedido 25): no se precargan (13 MB);

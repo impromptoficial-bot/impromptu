@@ -21,6 +21,9 @@ if (existsSync(models)) {
   process.stderr.write(`Sin modelos en ${models}: el instalador saldrá sin el modelo de piano.
 `);
 }
+// Pedido 69: la app de PC lleva adentro el piano "estudio" (FLAC, ~154 MB), sin internet.
+process.env.IMPROMPTU_INCLUIR_PIANO = '1';
+desktopEnv.IMPROMPTU_INCLUIR_PIANO = '1';
 run('pnpm', ['--filter', '@impromptu/web', 'build'], '../..');
 run('pnpm', ['run', 'electron:get']);
 run('pnpm', ['run', 'compile']);

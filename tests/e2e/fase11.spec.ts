@@ -75,6 +75,24 @@ test('calidad del piano: elegir Alta baja más capas (pedido 33)', async ({ page
     .toBe(true);
 });
 
+test('sonido del piano: sin el piano estudio publicado, suena el ligero (pedido 69)', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'celular', 'Ajustes del escritorio');
+  test.setTimeout(240_000);
+  let mp3 = 0;
+  page.on('request', (r) => {
+    if (/\/audio\/[A-Za-z]+\d+v\d+\.mp3$/.test(r.url())) mp3++;
+  });
+  await page.goto('/estudio?instrumento=piano');
+  const sonido = page.getByRole('radiogroup', { name: 'Sonido del piano' });
+  await expect(sonido.getByRole('radio', { name: 'Estudio (FLAC)' })).toBeChecked();
+  await expect(page.getByText(/todavía no está publicado/)).toBeVisible({ timeout: 60_000 });
+  await expect.poll(() => mp3, { timeout: 60_000 }).toBeGreaterThan(0);
+  await sonido.getByRole('radio', { name: 'Ligero (MP3)' }).click();
+  await expect(page.getByText('La versión en MP3 de siempre: baja más rápido.')).toBeVisible();
+});
+
 /** MIDI de piano: arpegios en la izquierda y acordes con melodía en la derecha (4 compases). */
 function midiPiano(): Buffer {
   const vlq = (n: number) => {

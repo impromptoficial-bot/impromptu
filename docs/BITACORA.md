@@ -14,6 +14,17 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-20 · Cuenta y nube (Supabase) y piano "estudio" (pedido 69)
+- Jacobo pidió: un piano de la mejor calidad posible para lo grabado con el micrófono; cuentas y nube en la web, la PC y el celular, sin perder lo guardado. Decidió: los dos pianos a elegir, Hugging Face para los archivos grandes, Supabase, gratis solo las piezas.
+- Hecho (**sin verificar por Jacobo**):
+  - Supabase: proyecto `impromptu` (MamutHerd_Portal, plan gratis, us-east-1), tabla `piezas` con seguridad por fila, sin borrado real, topes de 5 MB y 2000 piezas. Sin avisos de seguridad del asesor.
+  - Web y PC: panel "Tu cuenta y la nube" en la pantalla principal (correo → código → dentro). Sincronización con `apps/web/src/cuenta/plan.ts`; cada pieza guardada o borrada se avisa sola. `Take.updatedAt` nuevo (ADR-020).
+  - Celular: `datos/Nube.kt` (HTTP directo, misma regla, traducción Pieza ↔ Take que conserva lo que el celular no maneja) y panel en Ajustes.
+  - Piano "estudio": Salamander V3 original → FLAC (568 archivos, 154 MB), con ruido de los apagadores. Web en desarrollo y app de PC; la web publicada y el celular siguen con el MP3 hasta subirlo a Hugging Face.
+- Pruebas: lint, typecheck y unitarias en verde (6 nuevas del plan en la web, 8 en `NubeTest` del celular); e2e de la cuenta (escritorio y celular) con el pedido del código simulado; en un Chromium real se bajaron las 238 muestras FLAC sin errores y una nota renderizada suena (RMS 0,23 en el ataque, cola natural, silencio antes); `compileDebugKotlin` en verde.
+- No probado: que llegue el correo real (falta P26) ni la sincronización contra la nube real con una sesión de verdad.
+- Pendiente: P26 (plantilla del correo), cuenta de Hugging Face (P21) para publicar el piano, Steinway de Sofia_MZ (lo baja Jacobo), compilar APK e instalador cuando Jacobo diga.
+
 ### 2026-12-17 · Técnicas, pestañas, portada, cuerdas y colores con números
 - Hecho (**sin verificar por Jacobo**; APK sin compilar): técnicas de guitarra y bajo (56, primera versión), máximo dos pestañas (67), fondo de la portada con flechas y deslizar y más liviano (66), cuerdas que vibran y púa (63), H S L con números y ocultar la interfaz (65). La línea de luz ya no usa filtro de desenfoque (era lo que trababa el piano).
 - Pruebas: lint, typecheck y unitarias en verde; `landing.spec.ts` (flechas del fondo), `instrumentos.spec.ts` (misma pestaña; ocultar interfaz y H S L), `fase11.spec.ts` (guitarra).

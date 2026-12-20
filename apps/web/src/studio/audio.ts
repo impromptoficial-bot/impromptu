@@ -1,5 +1,5 @@
 import { CAPAS_POR_CALIDAD, LivePlayer, Piano, Sintes, takeVoices } from '@impromptu/audio';
-import type { CalidadPiano } from '@impromptu/audio';
+import type { CalidadPiano, SonidoPiano } from '@impromptu/audio';
 import type { LiveVoiceHandle, Voice } from '@impromptu/audio';
 import type { Beat, Hand, Take, Instrument } from '@impromptu/core';
 import { beatGrid } from '@impromptu/core';
@@ -38,7 +38,21 @@ interface AudioState {
   /** Calidad del piano (pedido 33): cuántas capas de fuerza se bajan. */
   calidad: CalidadPiano;
   setCalidad: (c: CalidadPiano) => void;
+  /** Pedido 69: el piano "estudio" (Salamander original en FLAC) o el de siempre. */
+  sonido: SonidoPiano;
+  setSonido: (s: SonidoPiano) => void;
+  /** null = aún no se sabe; false = el piano estudio todavía no está publicado. */
+  estudioDisponible: boolean | null;
 }
+
+/**
+ * Dónde está el piano "estudio". PROVISIONAL(P15/P21): en desarrollo y en la app de PC sale de
+ * la carpeta local (D:/.cache/muestras/salida/piano-estudio); para la web y el celular se
+ * publica en Hugging Face cuando exista la cuenta de Mamut Herd.
+ */
+export const PIANO_ESTUDIO_URL: string =
+  (import.meta.env.VITE_PIANO_ESTUDIO as string | undefined) ??
+  `${import.meta.env.BASE_URL}piano-estudio/`;
 
 export const useAudio = create<AudioState>()(
   persist(
@@ -61,11 +75,17 @@ export const useAudio = create<AudioState>()(
         set({ calidad });
         void engine.recargarPiano();
       },
+      sonido: 'estudio',
+      setSonido: (sonido) => {
+        set({ sonido });
+        void engine.recargarPiano();
+      },
+      estudioDisponible: null,
     }),
     // Se recuerdan el sustain de panel y la calidad; el resto es estado de la sesión.
     {
       name: 'impromptu-audio',
-      partialize: (s) => ({ panelSustain: s.panelSustain, calidad: s.calidad }),
+      partialize: (s) => ({ panelSustain: s.panelSustain, calidad: s.calidad, sonido: s.sonido }),
     },
   ),
 );
@@ -175,15 +195,41 @@ class AudioEngine {
    */
   preload(): Promise<Piano | null> {
     if (this.loading) return this.loading;
+    const carga = ++this.cargas;
+    this.loading = this.estudioListo().then((estudio) =>
+      carga === this.cargas ? this.cargarPiano(estudio, carga) : this.piano,
+    );
+    return this.loading;
+  }
+
+  /** ¿Se usa el piano estudio? Solo si se eligió y su manifiesto responde. */
+  private async estudioListo(): Promise<boolean> {
+    if (useAudio.getState().sonido !== 'estudio') return false;
+    let ok = useAudio.getState().estudioDisponible;
+    if (ok === null) {
+      try {
+        // Vercel y `vite preview` responden 200 con la página para rutas que no existen: se
+        // exige que de verdad sea el manifiesto.
+        const r = await fetch(`${PIANO_ESTUDIO_URL}manifiesto.json`);
+        ok = r.ok && (r.headers.get('content-type') ?? '').includes('json');
+      } catch {
+        ok = false;
+      }
+      useAudio.setState({ estudioDisponible: ok });
+    }
+    return ok;
+  }
+
+  private cargarPiano(estudio: boolean, carga: number): Promise<Piano | null> {
     const piano = new Piano(this.ensureContext(), {
       panelSustain: useAudio.getState().panelSustain,
       layers: CAPAS_POR_CALIDAD[useAudio.getState().calidad],
+      ...(estudio ? { baseUrl: PIANO_ESTUDIO_URL, ext: 'flac' as const, soltar: true } : {}),
     });
     useAudio.setState({ status: 'loading', progress: 0 });
     avisarDescarga('piano', 'Piano', 0);
     // Si se cambia la calidad a medio bajar, gana el último pedido.
-    const carga = ++this.cargas;
-    this.loading = piano
+    return piano
       .load(({ loaded, total }) => {
         useAudio.setState({ progress: loaded / total });
         avisarDescarga('piano', 'Piano', loaded / total);
@@ -197,13 +243,17 @@ class AudioEngine {
         this.reschedule();
         return piano;
       })
-      .catch(() => {
+      .catch((): Promise<Piano | null> | null => {
+        // Si el piano estudio no baja entero, suena el de siempre en vez de quedar mudo.
+        if (estudio && carga === this.cargas) {
+          useAudio.setState({ estudioDisponible: false });
+          return this.cargarPiano(false, carga);
+        }
         useAudio.setState({ status: 'error' });
         terminarDescarga('piano');
         this.loading = null; // se puede reintentar
         return null;
       });
-    return this.loading;
   }
 
   /** Activa el sonido en un gesto del usuario (BUGS B-008) y une el reloj del estudio al audio. */
