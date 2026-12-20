@@ -32,6 +32,8 @@ object Impromptu {
     lateinit var app: Context
         private set
     lateinit var piezas: Piezas
+    /** Cuenta y nube (pedido 69). */
+    lateinit var nube: com.mamutherd.impromptu.datos.Nube
         private set
     lateinit var paquetes: Paquetes
         private set
@@ -126,6 +128,7 @@ object Impromptu {
         iniciado = true
         app = context.applicationContext
         piezas = Piezas(app)
+        nube = com.mamutherd.impromptu.datos.Nube(app, piezas, alcance)
         paquetes = Paquetes(app)
         teclado = Teclado(app, ::alEventoMidi)
         teclado.iniciar()

@@ -25,7 +25,24 @@ class Piezas(context: Context) {
 
     fun buscar(id: String) = lista.firstOrNull { it.id == id }
 
+    /** Cambios para la nube (pedido 69): la cuenta se engancha aquí. */
+    sealed interface Cambio {
+        data class Guardada(val pieza: Pieza) : Cambio
+        data class Borrada(val id: String) : Cambio
+    }
+    var alCambiar: ((Cambio) -> Unit)? = null
+
+    /** Guarda un cambio hecho en el celular: marca la fecha y avisa a la nube. */
     fun guardar(pieza: Pieza) {
+        val conFecha = pieza.copy(actualizada = maxOf(System.currentTimeMillis(), pieza.creada))
+        escribir(conFecha)
+        alCambiar?.invoke(Cambio.Guardada(conFecha))
+    }
+
+    /** Guarda tal cual una pieza que llegó de la nube (sin marcar fecha ni avisar). */
+    fun guardarDeNube(pieza: Pieza) = escribir(pieza)
+
+    private fun escribir(pieza: Pieza) {
         val tmp = File(carpeta, "${pieza.id}.json.tmp")
         tmp.writeText(pieza.aJson().toString())
         tmp.renameTo(File(carpeta, "${pieza.id}.json"))
@@ -34,6 +51,12 @@ class Piezas(context: Context) {
     }
 
     fun borrar(id: String) {
+        borrarDeNube(id)
+        alCambiar?.invoke(Cambio.Borrada(id))
+    }
+
+    /** Quita una pieza que se borró en otro equipo. */
+    fun borrarDeNube(id: String) {
         File(carpeta, "$id.json").delete()
         lista.removeAll { it.id == id }
     }

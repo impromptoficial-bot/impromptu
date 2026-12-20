@@ -55,6 +55,8 @@ data class Pieza(
     val notas: List<Nota>,
     val pedales: List<Pedal>,
     val instrumento: String = "piano",
+    /** Último cambio (ms), para la nube (pedido 69). Las piezas viejas usan la fecha de creación. */
+    val actualizada: Long = creada,
 ) {
     val instr get() = com.mamutherd.impromptu.instrumentos.Instrumento.deClave(instrumento)
 
@@ -79,6 +81,7 @@ data class Pieza(
         put("creada", creada)
         put("origen", origen.clave)
         put("instrumento", instrumento)
+        put("actualizada", actualizada)
         put("notas", JSONArray().apply {
             for (n in notas) put(JSONObject().apply {
                 put("tecla", n.tecla)
@@ -137,6 +140,7 @@ data class Pieza(
                 creada = o.getLong("creada"),
                 origen = Origen.deClave(o.optString("origen")),
                 instrumento = o.optString("instrumento", "piano"),
+                actualizada = o.optLong("actualizada", o.getLong("creada")),
                 notas = List(ns.length()) { i ->
                     val n = ns.getJSONObject(i)
                     Nota(

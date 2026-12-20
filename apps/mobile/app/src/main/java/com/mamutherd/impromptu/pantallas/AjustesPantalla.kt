@@ -161,17 +161,7 @@ fun AjustesPantalla(nav: Navegador) {
                 )
                 Tecla("Ver instrumentos", { nav.ir(Pantalla.Paquetes(primeraVez = false)) })
             }
-            Panel(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Cuenta y nube", style = Tipos.TituloPanel, modifier = Modifier.weight(1f))
-                    Lcd("PRONTO", tamano = 11)
-                }
-                Text(
-                    "Inicia sesión y guarda tus piezas en la nube para abrirlas en el celular, el computador o la web, sin ocupar espacio. Será con una suscripción y un límite de espacio.",
-                    style = Tipos.Secundario,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
+            CuentaPanel()
             Panel(Modifier.fillMaxWidth()) {
                 Text("Acerca de Impromptu", style = Tipos.TituloPanel)
                 Text(
