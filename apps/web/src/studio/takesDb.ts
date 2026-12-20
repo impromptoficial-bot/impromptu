@@ -62,12 +62,33 @@ function run<T>(
   );
 }
 
-export const saveTake = (take: Take) => run('readwrite', (s) => s.put(take)).then(() => undefined);
+/** Aviso de cambios para la nube (pedido 69): la cuenta se suscribe sin crear un ciclo. */
+type Cambio = { tipo: 'guardada'; take: Take } | { tipo: 'borrada'; id: string };
+const oyentes = new Set<(c: Cambio) => void>();
+export function onTakesChanged(fn: (c: Cambio) => void): () => void {
+  oyentes.add(fn);
+  return () => oyentes.delete(fn);
+}
+
+/** Guarda la toma tal cual, sin tocar la fecha ni avisar (la usa la sincronización). */
+export const storeTake = (take: Take) => run('readwrite', (s) => s.put(take)).then(() => undefined);
+
+/** Guarda un cambio hecho en este equipo: marca la fecha y avisa a la nube. */
+export async function saveTake(take: Take): Promise<void> {
+  const conFecha = { ...take, updatedAt: new Date().toISOString() };
+  await storeTake(conFecha);
+  for (const fn of oyentes) fn({ tipo: 'guardada', take: conFecha });
+}
+
 export const loadTake = (id: string) => run<Take | undefined>('readonly', (s) => s.get(id));
-export async function deleteTake(id: string): Promise<void> {
+export const loadAllTakes = () => run<Take[]>('readonly', (s) => s.getAll());
+
+/** Quita la toma de este equipo. `avisar = false` cuando el borrado viene de la nube. */
+export async function deleteTake(id: string, avisar = true): Promise<void> {
   const take = await loadTake(id);
   for (const media of take?.media ?? []) await deleteMedia(media.storageKey);
   await run('readwrite', (s) => s.delete(id));
+  if (avisar) for (const fn of oyentes) fn({ tipo: 'borrada', id });
 }
 
 export async function listTakes(): Promise<TakeSummary[]> {

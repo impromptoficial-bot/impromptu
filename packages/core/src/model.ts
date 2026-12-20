@@ -70,6 +70,8 @@ export interface Take {
   id: string;
   title: string;
   createdAt: string;
+  /** Último cambio guardado (ISO 8601); lo usa la sincronización con la nube (ADR-020). */
+  updatedAt?: string;
   duration: Seconds;
   tracks: Track[];
   tempoMap: TempoPoint[]; // vacío = sin tempo detectado

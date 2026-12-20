@@ -1,0 +1,81 @@
+/* Cuenta y nube (pedido 69). */
+.cuenta {
+  display: grid;
+  gap: var(--e-3);
+  padding: var(--e-4);
+  border: 1px solid var(--lcd-borde);
+  border-radius: var(--radio);
+  background: var(--panel);
+}
+
+.cuenta p {
+  margin: 0;
+}
+
+.fila {
+  display: grid;
+  gap: var(--e-2);
+}
+
+.etiqueta {
+  font-size: 0.85rem;
+  color: var(--gris-texto);
+}
+
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+  align-items: center;
+}
+
+.campo {
+  min-height: var(--toque);
+  min-width: min(100%, 280px);
+  flex: 1 1 240px;
+  padding: 0 var(--e-3);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: var(--panel-alto);
+  color: var(--chasis);
+  font: inherit;
+}
+
+.campo:focus-visible {
+  outline: 2px solid var(--ambar);
+  outline-offset: 2px;
+}
+
+.codigo {
+  flex: 0 1 180px;
+  min-width: 0;
+  font-family: var(--fuente-mono);
+  letter-spacing: 0.3em;
+}
+
+.estado {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+}
+
+.estado svg,
+.error svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.estado svg {
+  color: var(--ambar);
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  color: var(--chasis);
+  padding: var(--e-2) var(--e-3);
+  border-left: 3px solid var(--grabacion);
+  background: var(--panel-alto);
+}

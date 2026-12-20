@@ -101,6 +101,7 @@ interface Take {
   id: string;
   title: string;
   createdAt: string;
+  updatedAt?: string;              // último cambio; sincronización con la nube (ADR-020)
   duration: Seconds;
   tracks: Track[];
   tempoMap: TempoPoint[];          // vacío = sin tempo detectado

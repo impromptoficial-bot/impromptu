@@ -253,6 +253,20 @@ Formato: contexto → decisión → consecuencias. Para agregar una, copia la pl
   - El CI no compila Android (falta el SDK allí); las pruebas de Kotlin se corren a mano con `pnpm --filter @impromptu/mobile pruebas`.
   - ADR-018 queda reemplazado en lo de Android; la app de PC sigue con Electron.
 
+### ADR-020 · Cuentas y nube con Supabase (pedido 69)
+- **Contexto:** Jacobo pidió cuentas y espacio en la nube para la web, la PC y el celular, sin perder lo que ya está guardado en cada equipo. Eligió Supabase (2026-12-20) y que lo gratis sean **solo las piezas** (notas, pedales y ajustes); el audio y el video quedan para la suscripción (P23).
+- **Decisión:**
+  - Proyecto `impromptu` en la organización MamutHerd_Portal de Supabase (plan gratis, us-east-1). Tabla `piezas` con seguridad por fila: cada cuenta ve y cambia solo lo suyo; no hay borrado real, solo `borrado = true`. Tope de 5 MB por pieza y 2000 piezas por cuenta.
+  - En la nube se guarda la `Take` de la web en JSON (`datos`). El celular la traduce a su `Pieza` y de vuelta, así una pieza grabada en el celular se abre en la web y al revés.
+  - Entrar con el correo y un código de 6 cifras (sin contraseña). En la web también sirve el enlace del correo.
+  - Sincronización: la regla de `apps/web/src/cuenta/plan.ts` (y su copia en Kotlin): nunca se borra una pieza local que el equipo no haya sincronizado antes. Gana la versión con `updatedAt` más reciente. Los archivos de audio y video no suben; cada equipo conserva los suyos.
+  - `Take.updatedAt` (opcional) se agrega al modelo: lo pone `saveTake` al guardar.
+  - Web: `@supabase/supabase-js` (MIT). Celular: llamadas HTTP directas a la API de Supabase, sin librería nueva.
+- **Consecuencias:**
+  - Excepción a "sin servidores": la nube es opcional; sin cuenta todo sigue funcionando en el equipo como antes.
+  - El plan gratis de Supabase manda pocos correos por hora con su servidor de correo; para abrirlo al público hay que poner un SMTP propio (P26).
+  - Si el proyecto pasa una semana sin uso, Supabase lo pausa en el plan gratis.
+
 ---
 ### Plantilla
 ```

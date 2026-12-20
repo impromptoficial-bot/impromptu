@@ -38,9 +38,23 @@ test('exportar video muestra una vista previa con la forma del formato', async (
   await page.screenshot({ path: `test-results/capturas/exportar-${info.project.name}.png` });
 });
 
-test('la pantalla principal anuncia la cuenta y la nube', async ({ page }) => {
+test('la pantalla principal permite entrar a la cuenta con un código', async ({ page }, info) => {
+  // Pedido 69. Sin tocar la nube real: el pedido del código se responde aquí.
+  let pedido: unknown = null;
+  await page.route('**/auth/v1/otp**', async (route) => {
+    pedido = route.request().postDataJSON();
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+  });
   await page.goto('/app');
-  await expect(page.getByRole('heading', { name: 'Próximamente: cuenta y nube' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tu cuenta y la nube' })).toBeVisible();
+  await page.getByLabel('Correo').fill('prueba@ejemplo.com');
+  await page.getByRole('button', { name: 'Enviarme un código' }).click();
+  await expect(page.getByLabel('Código')).toBeVisible();
+  await expect(page.getByText('prueba@ejemplo.com')).toBeVisible();
+  expect(pedido).toMatchObject({ email: 'prueba@ejemplo.com' });
+  await page.screenshot({ path: `test-results/capturas/cuenta-${info.project.name}.png` });
+  await page.getByRole('button', { name: 'Usar otro correo' }).click();
+  await expect(page.getByLabel('Correo')).toBeVisible();
 });
 
 test('el video sigue en segundo plano al cerrar la ventana y se descarga solo', async ({

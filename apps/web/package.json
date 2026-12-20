@@ -22,6 +22,7 @@
     "@impromptu/render": "workspace:*",
     "@impromptu/transcribe": "workspace:*",
     "@impromptu/ui": "workspace:*",
+    "@supabase/supabase-js": "2.120.1",
     "lucide-react": "catalog:",
     "opensheetmusicdisplay": "2.2.1",
     "react": "catalog:",

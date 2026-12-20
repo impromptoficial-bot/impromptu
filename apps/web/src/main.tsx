@@ -25,6 +25,16 @@ if (!root) throw new Error('Falta el elemento #root en index.html');
 
 connectDesktopMenu();
 
+// Pedido 69: si ya hay una sesión de la nube en este equipo, la cuenta arranca sola para que
+// cada pieza guardada se suba, en cualquier pantalla. Sin sesión no se carga la librería.
+try {
+  if (Object.keys(localStorage).some((k) => k.startsWith('sb-') && k.endsWith('-auth-token'))) {
+    void import('./cuenta/nube').then((n) => n.iniciarCuenta());
+  }
+} catch {
+  // Sin almacenamiento: no hay sesión guardada.
+}
+
 createRoot(root).render(
   <StrictMode>
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
