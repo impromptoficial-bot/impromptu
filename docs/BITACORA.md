@@ -14,6 +14,19 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-20 · La guitarra 3D por fin funciona: notas cayendo, cuerdas que vibran y la Negra sin deslumbrar
+- Lo que vio Jacobo: "la negra brilla muchísimo, y ninguna muestra las notas cayendo, ni las cuerdas vibrando, ni nada".
+- Causas encontradas:
+  - **Sin notas:** la vista 3D solo dibujaba notas que ya traían cuerda y traste. Las piezas de demostración, lo grabado con el teclado y lo sacado de audio traen solo la altura (la vista 2D calcula la digitación al vuelo), así que en 3D no caía nada y ninguna cuerda se encendía. Ahora `setTake` usa `asignarTrastes` (el mismo cálculo de la 2D; lo puesto a mano se respeta).
+  - **La Negra deslumbraba:** su material trae `roughnessFactor 0`, que anula su textura de rugosidad y deja toda la guitarra como espejo. Se usa la textura tal cual (regla general para cualquier modelo así) y la Negra lleva menos reflejo del estudio (`entorno: 0.15` en `modelos.ts`; las demás, 0.5).
+- Hecho además:
+  - **Cuerdas que vibran:** una cinta del color de la cuerda desde el traste pisado hasta el puente, ancha en el centro y fina en las puntas, que respira rápido y se calma en medio segundo.
+  - Notas con menos brillo, para que se vea el color de cada cuerda y no salgan blancas.
+  - La cámara baja hasta el clavijero cuando se toca en los primeros trastes.
+  - La Sencilla tiene ahora cuerpo con cuernos, dos pastillas y puente.
+- Verificado: lint, typecheck y pruebas unitarias en verde. Capturas de las cuatro guitarras en 16:9 y 9:16 (`D:/.cache/claude-tmp/camara/hoy-*.png`) donde se ven las notas, la vibración y la Negra sin brillo. Las pruebas e2e de fase 11 se anotan en el commit.
+- Falta: que Jacobo lo vea en la web. Del estilo Whammy siguen faltando el borde de neón del cuerpo, la mano y la púa translúcidas, y el fondo de escenario.
+
 ### 2026-12-20 · Release v0.2.0 en GitHub, actualizador, piano solo cuando se usa y cámara de guitarra tipo Whammy
 - Hecho:
   - **Release v0.2.0 publicado** (https://github.com/jjacobolalvarez34-rgb/impromptu/releases/tag/v0.2.0) con la etiqueta `v0.2.0` sobre d07a2f5 y los dos archivos ya compilados (sin volver a compilar, como pidió Jacobo): `Impromptu-0.2.0.apk` (sha256 c2197881…) e `Impromptu-0.2.0-instalador.exe` (sha256 33070ab8…). Los botones "Descargar" del landing (releases/latest) ya llevan ahí.

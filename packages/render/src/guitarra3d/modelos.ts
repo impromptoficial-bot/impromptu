@@ -15,6 +15,8 @@ export interface ModeloGuitarra {
   frente?: 1 | -1;
   /** Traste donde el mástil se une al cuerpo (16 en estilo Stratocaster; más en las superstrat). */
   trasteUnion?: number;
+  /** Reflejo del estudio (0–1). La Negra tiene mucho metal y con el valor normal (0.5) deslumbra. */
+  entorno?: number;
   /** Largo total real (m) y distancia de la punta del clavijero a la cejuela (m). */
   largo: number;
   cejuela: number;
@@ -27,6 +29,7 @@ export const MODELOS_GUITARRA: readonly ModeloGuitarra[] = [
     autor: 'Renend Studio',
     ocultar: ['SM_Gitar_Cizikli'],
     frente: -1,
+    entorno: 0.15,
     largo: 0.99,
     cejuela: 0.24,
   },
