@@ -1,0 +1,54 @@
+/**
+ * Medidas de una guitarra eléctrica real (pedido 63, vista 3D estilo Whammy), en metros. Los
+ * trastes siguen la regla de los doce semitonos: cada traste acorta la cuerda en 2^(-1/12).
+ */
+
+/** Largo de cuerda (escala) de una eléctrica de 25,5 pulgadas. */
+export const ESCALA = 0.648;
+export const TRASTES = 22;
+/** Ancho del diapasón en la cejuela y en el último traste. */
+export const ANCHO_CEJUELA = 0.043;
+export const ANCHO_FINAL = 0.057;
+
+/** Distancia desde la cejuela hasta el traste f (0 = la cejuela). */
+export function trasteX(f: number): number {
+  return ESCALA * (1 - Math.pow(2, -f / 12));
+}
+
+/** Donde se pisa el traste f: un poco antes del alambre (0 = cuerda al aire, junto a la cejuela). */
+export function centroTraste(f: number): number {
+  if (f <= 0) return -0.012;
+  const a = trasteX(f - 1);
+  const b = trasteX(f);
+  return a + (b - a) * 0.62;
+}
+
+/** Ancho del diapasón a la distancia x de la cejuela. */
+export function anchoEn(x: number): number {
+  const fin = trasteX(TRASTES);
+  const k = Math.max(0, Math.min(1, x / fin));
+  return ANCHO_CEJUELA + (ANCHO_FINAL - ANCHO_CEJUELA) * k;
+}
+
+/**
+ * Posición de la cuerda a lo ancho (z), con la 1 (la más aguda) del lado positivo. Las cuerdas
+ * ocupan el 84 % del ancho y se abren hacia el puente, como en una guitarra de verdad.
+ */
+export function cuerdaZ(cuerda: number, cuerdas: number, x: number): number {
+  const uso = anchoEn(Math.max(0, x)) * 0.84;
+  const paso = uso / (cuerdas - 1);
+  return uso / 2 - (cuerda - 1) * paso;
+}
+
+/** Dónde se ve una nota sobre el diapasón: el traste que se pisa y su cuerda. */
+export function posicionNota(
+  cuerda: number,
+  traste: number,
+  cuerdas: number,
+): { x: number; z: number } {
+  const x = centroTraste(traste);
+  return { x, z: cuerdaZ(cuerda, cuerdas, x) };
+}
+
+/** Marcas del diapasón (puntos); el 12 lleva dos. */
+export const MARCAS = [3, 5, 7, 9, 12, 15, 17, 19, 21] as const;

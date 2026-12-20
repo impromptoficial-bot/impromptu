@@ -5,7 +5,8 @@
   "description": "Visualizador PixiJS: notas cayendo, teclado virtual, temas y efectos.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./guitarra3d": "./src/guitarra3d/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
@@ -13,9 +14,11 @@
   },
   "dependencies": {
     "@impromptu/core": "workspace:*",
-    "pixi.js": "catalog:"
+    "pixi.js": "catalog:",
+    "three": "0.187.0"
   },
   "devDependencies": {
+    "@types/three": "0.187.0",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

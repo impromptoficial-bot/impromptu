@@ -185,3 +185,32 @@ test('bajo: mástil realista y el dedo que pulsa (i, m)', async ({ page }, info)
   await abrirPrueba(page, /rock/, /Bajo/);
   await page.screenshot({ path: 'test-results/capturas/fase11-bajo.png' });
 });
+
+test('guitarra en 3D: las tres cámaras (pedido 63)', async ({ page }, info) => {
+  test.skip(info.project.name === 'celular', 'Capturas de escritorio');
+  test.setTimeout(300_000);
+  await page.goto('/estudio');
+  await page
+    .getByRole('button', { name: /arpegios/ })
+    .filter({ hasText: /Guitarra/ })
+    .first()
+    .click();
+  await expect(page.getByRole('button', { name: /Reproducir/ }).first()).toBeEnabled();
+  await page.getByRole('switch', { name: 'Guitarra en 3D' }).click();
+  const lienzo = page.getByRole('img', { name: 'Guitarra en 3D' });
+  await expect(lienzo).toBeVisible({ timeout: 30_000 });
+  const camaras = page.getByRole('radiogroup', { name: 'Cámara' });
+  for (const [nombre, archivo] of [
+    ['Baja (diagonal)', 'baja'],
+    ['De frente', 'frente'],
+    ['Desde arriba', 'arriba'],
+  ] as const) {
+    await camaras.getByRole('radio', { name: nombre }).click();
+    await page.getByRole('button', { name: 'Ir al inicio' }).click();
+    await page.getByRole('button', { name: 'Reproducir', exact: true }).click();
+    await page.waitForTimeout(1800);
+    const pausar = page.getByRole('button', { name: 'Pausar', exact: true });
+    if (await pausar.isVisible()) await pausar.click();
+    await lienzo.screenshot({ path: `test-results/capturas/guitarra3d-${archivo}.png` });
+  }
+});

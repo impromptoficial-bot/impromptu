@@ -82,6 +82,13 @@ const ESTILOS_TECLADO = [
   { value: 'plano', label: 'Plano' },
 ] as const;
 
+/** Pedido 63: desde dónde se mira la guitarra en 3D. */
+const CAMARAS_3D = [
+  { value: 'baja', label: 'Baja (diagonal)' },
+  { value: 'frente', label: 'De frente' },
+  { value: 'arriba', label: 'Desde arriba' },
+] as const;
+
 /** Fase 11 (pedido 17): carriles o una batería como la de verdad. */
 const VISTAS_BATERIA = [
   { value: 'carriles', label: 'Carriles' },
@@ -243,6 +250,20 @@ export function SettingsPanel() {
             Cada nota cae sobre el traste y la cuerda donde se pisa, con el color de su cuerda y el
             número de traste.
           </p>
+          {/* Pedido 63 (como Whammy): la guitarra en 3D, con su cámara. */}
+          <Switch
+            label="Guitarra en 3D"
+            checked={settings.show.vista3d === true}
+            onChange={(vista3d) => setSettings({ show: { ...settings.show, vista3d } })}
+          />
+          {settings.show.vista3d === true && (
+            <Chips
+              label="Cámara"
+              options={CAMARAS_3D}
+              value={settings.show.camara3d ?? 'baja'}
+              onChange={(camara3d) => setSettings({ show: { ...settings.show, camara3d } })}
+            />
+          )}
           {/* Pedido 63: las notas vienen desde lejos, como por un mástil que se aleja. */}
           <Switch
             label="Mástil en perspectiva"

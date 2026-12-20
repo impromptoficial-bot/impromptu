@@ -1,4 +1,5 @@
 import { Visualizer } from '@impromptu/render';
+import type { Guitarra3D } from '@impromptu/render/guitarra3d';
 import type { Background } from '@impromptu/render';
 import { useEffect, useRef, useState } from 'react';
 import { live, liveNow } from './live';
@@ -70,6 +71,36 @@ export function VisualizerView({
   }, []);
 
   useEffect(() => viz?.setTake(take), [viz, take]);
+
+  // Pedido 63: guitarra y bajo en 3D. Three.js se carga solo cuando se pide (pesa bastante).
+  const host3dRef = useRef<HTMLDivElement>(null);
+  const [g3d, setG3d] = useState<Guitarra3D | null>(null);
+  const instrumento = useStudio((s) => s.instrumento);
+  const usar3d =
+    settings.show.vista3d === true && (instrumento === 'guitar' || instrumento === 'bass');
+  useEffect(() => {
+    if (!usar3d) return;
+    let alive = true;
+    let creada: Guitarra3D | null = null;
+    void import('@impromptu/render/guitarra3d').then(async ({ Guitarra3D }) => {
+      const g = await Guitarra3D.create({ width: 640, height: 360 });
+      if (!alive) return g.destroy();
+      creada = g;
+      g.canvas.className = styles.canvas ?? '';
+      g.canvas.setAttribute('aria-label', 'Guitarra en 3D');
+      g.canvas.setAttribute('role', 'img');
+      host3dRef.current?.appendChild(g.canvas);
+      setG3d(g);
+    });
+    return () => {
+      alive = false;
+      creada?.canvas.remove();
+      creada?.destroy();
+      setG3d(null);
+    };
+  }, [usar3d]);
+  useEffect(() => g3d?.setTake(take), [g3d, take]);
+  useEffect(() => g3d?.setCamara(settings.show.camara3d ?? 'baja'), [g3d, settings.show.camara3d]);
   const selection = useStudio((s) => s.selection);
   useEffect(() => viz?.setSelection(new Set(selection)), [viz, selection]);
 
@@ -150,12 +181,19 @@ export function VisualizerView({
         w = height * ratio;
       }
       viz.resize(Math.max(1, Math.floor(w)), Math.max(1, Math.floor(h)));
+      g3d?.resize(Math.max(1, Math.floor(w)), Math.max(1, Math.floor(h)));
     };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [viz, aspect, fill, fixedRatio]);
+  }, [viz, g3d, aspect, fill, fixedRatio]);
+
+  // El bucle de dibujo lee la vista 3D de aquí (sin reiniciarse cuando aparece o se va).
+  const g3dRef = useRef<Guitarra3D | null>(null);
+  useEffect(() => {
+    g3dRef.current = g3d;
+  }, [g3d]);
 
   // Bucle de dibujo.
   useEffect(() => {
@@ -195,7 +233,8 @@ export function VisualizerView({
         } else {
           viz.setVideoFrame(null);
         }
-        viz.render(t);
+        if (g3dRef.current) g3dRef.current.render(t);
+        else viz.render(t);
       }
       onFrameRef.current?.(transport.now());
       frames++;
@@ -214,7 +253,9 @@ export function VisualizerView({
 
   return (
     <div ref={stageRef} className={styles.stage} data-fill={fill}>
-      <div ref={hostRef} className={styles.host} />
+      {/* Con la guitarra en 3D, el visualizador plano se esconde (sigue vivo para volver). */}
+      <div ref={hostRef} className={styles.host} style={g3d ? { display: 'none' } : undefined} />
+      {usar3d && <div ref={host3dRef} className={styles.host} />}
       <div ref={cajaRef} className={styles.zona} aria-hidden="true" />
       {failed && (
         <p className={styles.error}>
