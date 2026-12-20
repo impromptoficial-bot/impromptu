@@ -3,6 +3,7 @@ import type { MenuItemConstructorOptions } from 'electron';
 import { existsSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { actualizarAlAbrir, buscarActualizacion } from './actualizar.cjs';
 
 /**
  * App de escritorio de Impromptu (ADR-018): la web compilada servida por un protocolo propio,
@@ -139,6 +140,10 @@ function menu(win: BrowserWindow): void {
       label: 'Ayuda',
       submenu: [
         {
+          label: 'Buscar actualizaciones',
+          click: () => void buscarActualizacion(win, true),
+        },
+        {
           label: 'Acerca de Impromptu',
           click: () => void win.loadURL(`${SCHEME}://${HOST}/acerca`),
         },
@@ -227,6 +232,7 @@ function createWindow(): void {
     }, espera);
   });
   void win.loadURL(START);
+  actualizarAlAbrir(win);
 }
 
 app.whenReady().then(() => {

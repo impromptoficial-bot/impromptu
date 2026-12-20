@@ -28,6 +28,7 @@ import {
   Vector2,
   Vector3,
   WebGLRenderer,
+  PMREMGenerator,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -35,6 +36,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { COLOR_CUERDA } from '../instrumentos';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { alinear } from './alinear';
 import {
   ANCHOS_REALES,
@@ -57,6 +59,16 @@ import type { ModeloGuitarra } from './modelos';
  * armada por código.
  */
 export type CamaraGuitarra = 'baja' | 'frente' | 'arriba';
+
+/** Encuadre manual (solo pruebas): posición, punto al que mira, campo de visión y "arriba". */
+interface AjusteCamara {
+  pos: [number, number, number];
+  mira: [number, number, number];
+  fov?: number;
+  arriba?: [number, number, number];
+  entorno?: number;
+  exposicion?: number;
+}
 
 export interface OpcionesGuitarra3D {
   width: number;
@@ -114,11 +126,17 @@ export class Guitarra3D {
     this.renderer.setSize(opts.width, opts.height, false);
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.0;
     this.canvas = this.renderer.domElement;
 
     this.scene.background = new Color(0x0d0718);
     this.scene.fog = new FogExp2(0x0d0718, 0.55);
+    // Reflejos de estudio en la laca, el metal y la madera (como Whammy): sin un entorno, los
+    // modelos de material realista se ven casi negros.
+    const pmrem = new PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.5;
+    pmrem.dispose();
     this.scene.add(new AmbientLight(0x7a6cff, 0.35));
     const sol = new DirectionalLight(0xfff1dd, 1.3);
     sol.position.set(0.6, 1.2, 0.8);
@@ -256,6 +274,8 @@ export class Guitarra3D {
     this.composer.setSize(w, h);
     this.bloom.setSize(w, h);
     this.camera.aspect = w / h;
+    // En vertical se ve más alto (todo el mástil y el cuerpo abajo, como en Whammy).
+    this.camera.fov = w < h ? 38 : 30;
     this.camera.updateProjectionMatrix();
   }
 
@@ -267,6 +287,7 @@ export class Guitarra3D {
 
   destroy(): void {
     this.composer.dispose();
+    this.scene.environment?.dispose();
     this.renderer.dispose();
     for (const tex of this.texturasNumero.values()) tex.dispose();
   }
@@ -523,13 +544,28 @@ export class Guitarra3D {
     const f = this.foco;
     const mira = new Vector3(f, 0, 0);
     if (this.camara === 'baja') {
-      // Como Whammy: baja, del lado del cuerpo, mirando hacia el clavijero; el mástil en diagonal.
-      this.camera.position.set(f + 0.24, 0.07, 0.16);
-      mira.set(f - 0.1, 0.0, -0.01);
+      // El mismo ángulo de las capturas de Whammy que mandó Jacobo (2026-12-20): cámara alta detrás
+      // del puente, corrida hacia las cuerdas graves, mirando a lo largo del mástil. Abajo, el cuerpo
+      // y las pastillas; el mástil sube en diagonal y el clavijero queda fuera de cuadro. Fija.
+      this.camera.position.set(ESCALA + 0.372, 0.66, -0.09);
+      mira.set(0.515, 0, -0.02);
     } else if (this.camara === 'frente') {
       this.camera.position.set(f + 0.02, 0.2, 0.22);
     } else {
       this.camera.position.set(f, 0.42, 0.0001);
+    }
+    // Solo para afinar el encuadre desde las pruebas: globalThis.__camaraGuitarra.
+    const ajuste = (globalThis as { __camaraGuitarra?: AjusteCamara }).__camaraGuitarra;
+    if (ajuste) {
+      this.camera.position.set(...ajuste.pos);
+      mira.set(...ajuste.mira);
+      if (ajuste.fov && this.camera.fov !== ajuste.fov) {
+        this.camera.fov = ajuste.fov;
+        this.camera.updateProjectionMatrix();
+      }
+      this.camera.up.set(...(ajuste.arriba ?? [0, 1, 0]));
+      if (ajuste.entorno !== undefined) this.scene.environmentIntensity = ajuste.entorno;
+      if (ajuste.exposicion !== undefined) this.renderer.toneMappingExposure = ajuste.exposicion;
     }
     this.camera.lookAt(mira);
   }

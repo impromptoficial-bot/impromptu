@@ -182,9 +182,23 @@ class AudioEngine {
     return this.context;
   }
 
+  /**
+   * El piano solo hace falta si el estudio está en piano o la pieza abierta lo usa (Jacobo,
+   * 2026-12-20: al abrir la guitarra no debe bajarse el piano). Igual que los otros bancos.
+   */
+  necesitaPiano(): boolean {
+    const s = useStudio.getState();
+    return s.instrumento === 'piano' || !!s.take?.tracks.some((t) => t.instrument === 'piano');
+  }
+
+  /** Baja el piano solo si hace falta; si después se cambia a piano, se llama de nuevo. */
+  preloadSiHaceFalta(): void {
+    if (this.necesitaPiano()) void this.preload();
+  }
+
   /** Cambió la calidad: se baja el piano con las capas nuevas y reemplaza al anterior. */
   recargarPiano(): Promise<Piano | null> {
-    if (!this.loading) return this.preload();
+    if (!this.loading) return this.necesitaPiano() ? this.preload() : Promise.resolve(null);
     this.loading = null;
     return this.preload();
   }
@@ -266,7 +280,7 @@ class AudioEngine {
       // Un AudioContext suspendido tiene el reloj quieto: solo se usa ya en marcha.
       transport.setClock(() => context.currentTime - this.latency);
     }
-    void this.preload();
+    this.preloadSiHaceFalta();
   }
 
   /** Apaga el audio por completo (al recargar este módulo en desarrollo). */

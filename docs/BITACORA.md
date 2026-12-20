@@ -14,6 +14,17 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-20 · Release v0.2.0 en GitHub, actualizador, piano solo cuando se usa y cámara de guitarra tipo Whammy
+- Hecho:
+  - **Release v0.2.0 publicado** (https://github.com/jjacobolalvarez34-rgb/impromptu/releases/tag/v0.2.0) con la etiqueta `v0.2.0` sobre d07a2f5 y los dos archivos ya compilados (sin volver a compilar, como pidió Jacobo): `Impromptu-0.2.0.apk` (sha256 c2197881…) e `Impromptu-0.2.0-instalador.exe` (sha256 33070ab8…). Los botones "Descargar" del landing (releases/latest) ya llevan ahí.
+  - **Actualizador automático** (entra en la próxima versión que se compile; la 0.2.0 instalada no lo trae): PC `apps/desktop/src/actualizar.cts` (sin dependencias: mira el último release, ofrece "Actualizar ahora / Más tarde / Ver qué cambió", baja el instalador con avance en la barra de tareas, comprueba el SHA-256 que da GitHub, lo abre y cierra la app; también "Ayuda → Buscar actualizaciones"). Celular `datos/Actualizador.kt` + aviso "Versión nueva" en el inicio con "Descargar" (abre el APK del release en el navegador; se instala encima con la misma llave). JUnit `ActualizadorTest` 3/3.
+  - **Con guitarra, bajo o batería ya no se baja el piano** (Jacobo lo vio en la web): `engine.preloadSiHaceFalta()` en el arranque (main.tsx), al entrar al estudio y al dar play; si luego se cambia a piano o se abre una pieza de piano, se baja en ese momento. Prueba e2e nueva en `fase11.spec.ts`.
+  - **Guitarra 3D, cámara "Baja" con el mismo ángulo de las capturas de Whammy** que mandó Jacobo: cámara alta detrás del puente, corrida hacia las graves, el cuerpo abajo y el mástil subiendo en diagonal con el clavijero fuera de cuadro; fija. Se afinó con capturas lado a lado (40 encuadres probados con `globalThis.__camaraGuitarra`, un ajuste que solo usan las pruebas). Reflejos de estudio (RoomEnvironment) para que la laca y el metal no se vean negros. Captura `guitarra3d-vertical.png`.
+  - Los modelos 3D de guitarra sí están en la web publicada y en la PC (se revisó que Vercel los entrega); lo que se veía mal era la cámara.
+- Pruebas: lint, typecheck y test en verde; `ActualizadorTest` 3/3; e2e de piano y cámaras (ver abajo).
+- Probado por Jacobo: no.
+- Pedidos del usuario no atendidos: los trailers de 15 y 30 s (aprobados por Jacobo) quedan para seguir ahora.
+
 ### 2026-12-20 · Compilar 0.2.0 y comprobar que no se pierdan las grabaciones del celular
 - Hecho: landing actualizado (piano de estudio, tarjeta "Tu cuenta y la nube" en lugar de "Hecho por un músico", "Guitarra en 3D" en Lo que viene, crédito CC-BY del Salamander). La lectura de piezas del celular pasó a `leerPiezas(carpeta)` (mismo comportamiento) para poder probarla; prueba nueva `PiezasViejasTest` con archivos en el formato exacto de la 0.1.0. Versión 0.2.0 (código 2) en celular y PC; APK firmado con la misma llave (se instala encima). P26 aplazado por Jacobo; lo que falta del pedido 69 quedó en PENDIENTES.
 - Pruebas: `testDebugUnitTest` PiezasViejasTest 4/4 y NubeTest 8/8; lint, typecheck y test en verde; `landing.spec.ts` 9 bien y 1 saltada; APK 0.2.0 firmado (116 MB, mismo certificado SHA-256 622d13… que la 0.1.0); instalador 0.2.0 (337 MB, lleva el piano estudio).

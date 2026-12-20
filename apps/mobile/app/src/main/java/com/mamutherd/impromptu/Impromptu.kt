@@ -129,6 +129,8 @@ object Impromptu {
         app = context.applicationContext
         piezas = Piezas(app)
         nube = com.mamutherd.impromptu.datos.Nube(app, piezas, alcance)
+        // ¿Hay una versión nueva en GitHub? (actualizador, 2026-12-20)
+        com.mamutherd.impromptu.datos.Actualizador.buscar(BuildConfig.VERSION_NAME, alcance)
         paquetes = Paquetes(app)
         teclado = Teclado(app, ::alEventoMidi)
         teclado.iniciar()

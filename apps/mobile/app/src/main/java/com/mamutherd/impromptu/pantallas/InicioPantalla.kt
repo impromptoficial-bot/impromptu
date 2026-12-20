@@ -260,6 +260,7 @@ fun InicioPantalla(nav: Navegador) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     cabecera()
+                    AvisoActualizacion()
                     EstadoTeclado()
                     SelectorInstrumento()
                     acciones(2)
@@ -279,6 +280,7 @@ fun InicioPantalla(nav: Navegador) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item(key = "cabecera") { cabecera() }
+                item(key = "actualizacion") { AvisoActualizacion() }
                 item(key = "teclado") { EstadoTeclado() }
                 item(key = "instrumento") { SelectorInstrumento() }
                 item(key = "cola") { ColaConversiones(nav, Modifier.fillMaxWidth()) }
@@ -514,3 +516,25 @@ fun nombreDe(context: android.content.Context, uri: Uri): String? =
     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
         if (c.moveToFirst()) c.getString(0)?.substringBeforeLast('.') else null
     }
+
+/** Aviso de versión nueva (actualizador): solo aparece si GitHub tiene un APK más nuevo. */
+@Composable
+private fun AvisoActualizacion() {
+    val v = com.mamutherd.impromptu.datos.Actualizador.nueva ?: return
+    val context = LocalContext.current
+    Panel(Modifier.fillMaxWidth()) {
+        Etiqueta("Versión nueva")
+        Text("Impromptu ${v.version} ya está disponible.", style = Tipos.Texto, modifier = Modifier.padding(top = 6.dp))
+        Text(
+            "Baja el APK (${v.megas} MB) y ábrelo para instalarlo encima: tus piezas se quedan.",
+            style = Tipos.Secundario,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Tecla("Descargar", {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(v.apk)))
+            }, Modifier.weight(1f), principal = true)
+            Tecla("Más tarde", { com.mamutherd.impromptu.datos.Actualizador.descartar() }, Modifier.weight(1f))
+        }
+    }
+}

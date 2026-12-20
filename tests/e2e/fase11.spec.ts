@@ -93,6 +93,24 @@ test('sonido del piano: sin el piano estudio publicado, suena el ligero (pedido 
   await expect(page.getByText('La versión en MP3 de siempre: baja más rápido.')).toBeVisible();
 });
 
+test('con la guitarra no se baja el piano; al pasar a piano sí (Jacobo, 2026-12-20)', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'celular', 'Basta con una pantalla');
+  test.setTimeout(240_000);
+  let piano = 0;
+  page.on('request', (r) => {
+    if (/\/audio\/[A-Za-z]+\d+v\d+\.mp3$|piano-estudio\//.test(r.url())) piano++;
+  });
+  await page.goto('/estudio?instrumento=guitarra');
+  await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
+  // Tiempo de sobra para que arranquen las descargas (los sonidos de guitarra sí bajan).
+  await page.waitForTimeout(8_000);
+  expect(piano).toBe(0);
+  await page.goto('/estudio?instrumento=piano');
+  await expect.poll(() => piano, { timeout: 60_000 }).toBeGreaterThan(0);
+});
+
 /** MIDI de piano: arpegios en la izquierda y acordes con melodía en la derecha (4 compases). */
 function midiPiano(): Buffer {
   const vlq = (n: number) => {
@@ -206,7 +224,7 @@ test('bajo: mástil realista y el dedo que pulsa (i, m)', async ({ page }, info)
 
 test('guitarra en 3D: las tres cámaras (pedido 63)', async ({ page }, info) => {
   test.skip(info.project.name === 'celular', 'Capturas de escritorio');
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await page.goto('/estudio');
   await page
     .getByRole('button', { name: /arpegios/ })
@@ -231,4 +249,17 @@ test('guitarra en 3D: las tres cámaras (pedido 63)', async ({ page }, info) => 
     if (await pausar.isVisible()) await pausar.click();
     await lienzo.screenshot({ path: `test-results/capturas/guitarra3d-${archivo}.png` });
   }
+  // Como las capturas de Whammy que mandó Jacobo: vertical, cámara baja, la Roja superstrat.
+  await page.getByRole('radio', { name: 'Roja superstrat' }).click();
+  await camaras.getByRole('radio', { name: 'Baja (diagonal)' }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Formato' })
+    .getByRole('radio', { name: 'Vertical 9:16' })
+    .click();
+  await page.getByRole('button', { name: 'Ir al inicio' }).click();
+  await page.getByRole('button', { name: 'Reproducir', exact: true }).click();
+  await page.waitForTimeout(4000);
+  const pausar = page.getByRole('button', { name: 'Pausar', exact: true });
+  if (await pausar.isVisible()) await pausar.click();
+  await lienzo.screenshot({ path: 'test-results/capturas/guitarra3d-vertical.png' });
 });

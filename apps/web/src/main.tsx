@@ -15,9 +15,10 @@ import { Acerca } from './pages/Acerca';
 
 // El piano se descarga al abrir la app (luego queda en caché y sirve sin conexión), pero
 // después de la intro: decodificar 150 muestras a la vez la hacía ver trabada.
-// Con ?intro (app de escritorio) lo hace el Estudio al terminar la animación.
+// Con ?intro (app de escritorio) lo hace el Estudio al terminar la animación. Si se entró
+// directo a guitarra, bajo o batería, no se baja (Jacobo, 2026-12-20).
 if (!new URLSearchParams(window.location.search).has('intro')) {
-  window.setTimeout(() => void engine.preload(), 4000);
+  window.setTimeout(() => engine.preloadSiHaceFalta(), 4000);
 }
 
 const root = document.getElementById('root');

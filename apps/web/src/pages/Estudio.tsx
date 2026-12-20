@@ -189,11 +189,6 @@ export function Estudio() {
     };
   }, [take]);
   const meterLive = useRef(meter);
-  // Al entrar a una pantalla con sonido, el piano se descarga ya (la animación del logo, si la
-  // hay, ya terminó: Inicio monta el estudio después).
-  useEffect(() => {
-    void engine.preload();
-  }, []);
   useEffect(() => {
     meterLive.current = meter;
   }, [meter]);
@@ -214,6 +209,13 @@ export function Estudio() {
     const i = instrumentoDeTexto(params.get('instrumento'));
     if (i) useStudio.getState().setInstrumento(i);
   }, [params]);
+  // Al entrar al estudio el piano se descarga ya, pero solo si se usa: con guitarra, bajo o
+  // batería no (Jacobo, 2026-12-20). Si después se cambia a piano o se abre una pieza de piano,
+  // se baja en ese momento. Va después de leer ?instrumento= para no bajarlo por error.
+  useEffect(() => {
+    engine.preloadSiHaceFalta();
+    return useStudio.subscribe(() => engine.preloadSiHaceFalta());
+  }, []);
   const navigate = useNavigate();
 
   const load = async (promise: Promise<OpenedTake>) => {
