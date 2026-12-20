@@ -48,8 +48,20 @@ function spaFallback(): Plugin {
  * (BUG-007: antes /bateria/ no llegaba al navegador y la batería sonaba sintetizada).
  */
 const sonidosDir = fileURLToPath(new URL('./public', import.meta.url));
-const CARPETAS_SONIDO = ['instrumentos', 'bateria'];
-const RUTA_SONIDO = /\/(instrumentos|bateria)\/([\w-]+\/)?([\w.-]+\.(flac|json))$/;
+const CARPETAS_SONIDO = ['instrumentos', 'bateria', 'modelos3d'];
+// Pedido 63: también los modelos 3D de guitarra (glTF, con sus texturas).
+const RUTA_SONIDO =
+  /\/(instrumentos|bateria|modelos3d)\/((?:[\w-]+\/)*)([\w.-]+\.(flac|json|gltf|bin|png|jpeg|jpg|txt))$/;
+const TIPOS: Record<string, string> = {
+  flac: 'audio/flac',
+  json: 'application/json',
+  gltf: 'model/gltf+json',
+  bin: 'application/octet-stream',
+  png: 'image/png',
+  jpeg: 'image/jpeg',
+  jpg: 'image/jpeg',
+  txt: 'text/plain; charset=utf-8',
+};
 
 function sonidos(): Plugin {
   let outDir = 'dist';
@@ -65,7 +77,7 @@ function sonidos(): Plugin {
         if (!m) return next();
         const file = join(sonidosDir, m[1]!, m[2] ?? '', m[3]!);
         if (!existsSync(file)) return next();
-        res.setHeader('Content-Type', m[4] === 'json' ? 'application/json' : 'audio/flac');
+        res.setHeader('Content-Type', TIPOS[m[4]!] ?? 'application/octet-stream');
         res.setHeader('Content-Length', String(statSync(file).size));
         createReadStream(file).pipe(res);
       });
@@ -184,6 +196,8 @@ export default defineConfig({
       workbox: {
         // Incluye el modelo de transcripción (json + bin) para que funcione sin conexión.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,json,bin}'],
+        // Los modelos 3D (unos 28 MB) no se precargan: se bajan al elegir la guitarra en 3D.
+        globIgnores: ['**/modelos3d/**'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: `${base}index.html`,
         // Sonidos grabados de guitarra, bajo y batería (pedido 25): no se precargan (13 MB);
@@ -194,6 +208,11 @@ export default defineConfig({
               /\/(instrumentos|bateria)\/.+\.(flac|json)$/.test(url.pathname),
             handler: 'CacheFirst',
             options: { cacheName: 'sonidos', expiration: { maxEntries: 400 } },
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/modelos3d/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'modelos3d', expiration: { maxEntries: 60 } },
           },
         ],
       },

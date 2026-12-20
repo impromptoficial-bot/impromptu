@@ -25,8 +25,8 @@ Pendiente (P1). Provisional: **GPL-3.0**. Mientras no se decida, no copies códi
 | `@tonejs/midi` | Leer y escribir .mid | MIT (verificado 2.0.28) | No se usa: ver la fila de `midi-file` |
 | Mediabunny 1.66 | Escribir MP4 con WebCodecs (en uso desde la fase 3) | MPL-2.0 (verificado) | Si modificas sus archivos, publica esos cambios bajo MPL. No quitar cabeceras de licencia |
 | Three.js 0.187.0 | Guitarra y bajo en 3D (pedido 63), con su brillo (postprocesado de `three/examples`) | MIT (verificado con npm) | Aviso de licencia |
-| Modelos 3D de guitarra (pendientes de descarga, P25): Renend Studio, Kastorides y Logan_12352u en Sketchfab | Las tres guitarras a elegir de la vista 3D | CC-BY 4.0 (según Sketchfab; verificar el archivo al bajarlo) | Crédito a cada autor en "Acerca de" |
-| Mano realista de Elena FF (Sketchfab, pendiente de descarga) | Mano translúcida de la vista 3D | CC-BY-SA 4.0 (según Sketchfab; verificar al bajarla) | Crédito; los cambios al modelo, con la misma licencia (compatible con GPL-3.0) |
+| Modelos 3D de guitarra (P25, en `apps/web/public/modelos3d`): Renend Studio, Kastorides y Logan_12352u en Sketchfab | Las tres guitarras a elegir de la vista 3D | CC-BY 4.0 (verificado en el license.txt de cada modelo, 2026-12-20) | Crédito a cada autor en "Acerca de" |
+| Mano realista de Elena FF (Sketchfab, en `apps/web/public/modelos3d/mano`) | Mano translúcida de la vista 3D | CC-BY-SA 4.0 (verificado en su license.txt, 2026-12-20) | Crédito; los cambios al modelo, con la misma licencia (compatible con GPL-3.0) |
 | OpenSheetMusicDisplay 2.2.1 | Mostrar la partitura (fase 6) | BSD-3-Clause (verificado en npm) | Aviso de copyright; crédito en "Acerca de" |
 | Verovio (alternativa) | Grabado de partitura | LGPL-3.0 | Dar crédito; cambios a Verovio deben publicarse |
 | alphaTab | Tablaturas (fase 9) | MPL-2.0 | Igual que Mediabunny |

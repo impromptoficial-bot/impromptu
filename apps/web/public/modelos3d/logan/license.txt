@@ -1,0 +1,11 @@
+Model Information:
+* title:	Electric Guitar
+* source:	https://sketchfab.com/3d-models/electric-guitar-a6b08ed8dc004b4bb182f48a8c01e023
+* author:	Logan_12352u (https://sketchfab.com/Logan_12352u)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Electric Guitar" (https://sketchfab.com/3d-models/electric-guitar-a6b08ed8dc004b4bb182f48a8c01e023) by Logan_12352u (https://sketchfab.com/Logan_12352u) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

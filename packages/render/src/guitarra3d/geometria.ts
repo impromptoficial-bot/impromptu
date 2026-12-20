@@ -23,19 +23,27 @@ export function centroTraste(f: number): number {
   return a + (b - a) * 0.62;
 }
 
-/** Ancho del diapasón a la distancia x de la cejuela. */
-export function anchoEn(x: number): number {
+/** Ancho del mástil en la cejuela y en el último traste (cada modelo trae el suyo). */
+export type Anchos = readonly [number, number];
+export const ANCHOS_REALES: Anchos = [ANCHO_CEJUELA, ANCHO_FINAL];
+
+export function anchoEn(x: number, anchos: Anchos = ANCHOS_REALES): number {
   const fin = trasteX(TRASTES);
   const k = Math.max(0, Math.min(1, x / fin));
-  return ANCHO_CEJUELA + (ANCHO_FINAL - ANCHO_CEJUELA) * k;
+  return anchos[0] + (anchos[1] - anchos[0]) * k;
 }
 
 /**
  * Posición de la cuerda a lo ancho (z), con la 1 (la más aguda) del lado positivo. Las cuerdas
  * ocupan el 84 % del ancho y se abren hacia el puente, como en una guitarra de verdad.
  */
-export function cuerdaZ(cuerda: number, cuerdas: number, x: number): number {
-  const uso = anchoEn(Math.max(0, x)) * 0.84;
+export function cuerdaZ(
+  cuerda: number,
+  cuerdas: number,
+  x: number,
+  anchos: Anchos = ANCHOS_REALES,
+): number {
+  const uso = anchoEn(Math.max(0, x), anchos) * 0.84;
   const paso = uso / (cuerdas - 1);
   return uso / 2 - (cuerda - 1) * paso;
 }
@@ -45,9 +53,10 @@ export function posicionNota(
   cuerda: number,
   traste: number,
   cuerdas: number,
+  anchos: Anchos = ANCHOS_REALES,
 ): { x: number; z: number } {
   const x = centroTraste(traste);
-  return { x, z: cuerdaZ(cuerda, cuerdas, x) };
+  return { x, z: cuerdaZ(cuerda, cuerdas, x, anchos) };
 }
 
 /** Marcas del diapasón (puntos); el 12 lleva dos. */

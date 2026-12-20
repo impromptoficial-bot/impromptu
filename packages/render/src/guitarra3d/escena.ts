@@ -1,7 +1,9 @@
 import type { NoteEvent, Take } from '@impromptu/core';
+import type { Object3D } from 'three';
 import {
   ACESFilmicToneMapping,
   AmbientLight,
+  Box3,
   BoxGeometry,
   CanvasTexture,
   Color,
@@ -10,6 +12,7 @@ import {
   ExtrudeGeometry,
   FogExp2,
   Group,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
@@ -31,7 +34,21 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { COLOR_CUERDA } from '../instrumentos';
-import { ESCALA, MARCAS, TRASTES, anchoEn, cuerdaZ, posicionNota, trasteX } from './geometria';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { alinear } from './alinear';
+import {
+  ANCHOS_REALES,
+  ESCALA,
+  MARCAS,
+  TRASTES,
+  anchoEn,
+  cuerdaZ,
+  posicionNota,
+  trasteX,
+} from './geometria';
+import type { Anchos } from './geometria';
+import { MODELOS_GUITARRA } from './modelos';
+import type { ModeloGuitarra } from './modelos';
 
 /**
  * Vista 3D de guitarra y bajo (pedido 63, como Whammy con cámara y modelo propios): la guitarra
@@ -75,6 +92,14 @@ export class Guitarra3D {
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
   private readonly guitarra = new Group();
+  /** Piezas de la guitarra provisional (se esconden con un modelo real). */
+  private readonly piezas = new Group();
+  /** El modelo real elegido, ya alineado a las medidas de la escena. */
+  private modelo: Object3D | null = null;
+  private modeloId: ModeloGuitarra['id'] | null = null;
+  private readonly modelos = new Map<string, { obj: Object3D; anchos: Anchos }>();
+  /** Ancho del mástil con el que se reparten las cuerdas (el del modelo, si hay uno). */
+  private anchos: Anchos = ANCHOS_REALES;
   private cuerdas: Mesh<CylinderGeometry, MeshStandardMaterial>[] = [];
   private numCuerdas = 6;
   private notas: NotaCuerda[] = [];
@@ -138,6 +163,88 @@ export class Guitarra3D {
     this.notas = lista.sort((a, b) => a.start - b.start);
   }
 
+  /**
+   * Cambia la guitarra por un modelo real (P25) o vuelve a la provisional (null). `base` es la
+   * dirección donde se sirven los modelos (`…/modelos3d/`).
+   */
+  async setModelo(id: ModeloGuitarra['id'] | null, base: string): Promise<void> {
+    this.modeloId = id;
+    const info = MODELOS_GUITARRA.find((m) => m.id === id);
+    let cargado: { obj: Object3D; anchos: Anchos } | null = null;
+    if (info) {
+      cargado = this.modelos.get(info.id) ?? null;
+      if (!cargado) {
+        const gltf = await new GLTFLoader().loadAsync(`${base}${info.id}/scene.gltf`);
+        cargado = this.alinearModelo(gltf.scene, info);
+        this.modelos.set(info.id, cargado);
+      }
+    }
+    const nuevo = cargado?.obj ?? null;
+    // Pudo cambiar de elección mientras bajaba.
+    if (this.modeloId !== id) return;
+    if (this.modelo) this.guitarra.remove(this.modelo);
+    this.modelo = nuevo;
+    if (nuevo) this.guitarra.add(nuevo);
+    this.piezas.visible = !nuevo;
+    this.anchos = cargado?.anchos ?? ANCHOS_REALES;
+    this.construirCuerdas();
+  }
+
+  /** Lleva el modelo a las medidas de la escena (mástil en +x, cara en +y, cejuela en 0). */
+  private alinearModelo(escena: Object3D, info: ModeloGuitarra): { obj: Object3D; anchos: Anchos } {
+    for (const nombre of info.ocultar ?? []) {
+      const pieza = escena.getObjectByName(nombre);
+      if (pieza) pieza.visible = false;
+    }
+    escena.updateMatrixWorld(true);
+    const puntos: number[] = [];
+    const v = new Vector3();
+    escena.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh || !visibleHastaArriba(m)) return;
+      const pos = m.geometry.getAttribute('position');
+      const paso = Math.max(1, Math.floor(pos.count / 20000));
+      for (let i = 0; i < pos.count; i += paso) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+        puntos.push(v.x, v.y, v.z);
+      }
+    });
+    const a = alinear(puntos, {
+      largo: info.largo,
+      cejuela: info.cejuela,
+      ...(info.frente ? { frente: info.frente } : {}),
+      ...(info.trasteUnion ? { trasteUnion: info.trasteUnion } : {}),
+    });
+    const rot = new Matrix4().set(
+      a.x[0],
+      a.x[1],
+      a.x[2],
+      0,
+      a.y[0],
+      a.y[1],
+      a.y[2],
+      0,
+      a.z[0],
+      a.z[1],
+      a.z[2],
+      0,
+      0,
+      0,
+      0,
+      1,
+    );
+    const matriz = new Matrix4()
+      .makeTranslation(a.desplazamiento[0], a.desplazamiento[1], a.desplazamiento[2])
+      .multiply(new Matrix4().makeScale(a.escala, a.escala, a.escala))
+      .multiply(rot);
+    const envoltura = new Group();
+    envoltura.matrixAutoUpdate = false;
+    envoltura.matrix.copy(matriz);
+    envoltura.add(escena);
+    if (info.pintar) pintarPorForma(envoltura, info.pintar.cuerpo);
+    return { obj: envoltura, anchos: a.anchos };
+  }
+
   setCamara(c: CamaraGuitarra): void {
     this.camara = c;
   }
@@ -169,11 +276,14 @@ export class Guitarra3D {
   /** Mástil, trastes, marcas, cuerdas y un cuerpo sencillo, con las medidas de una de verdad. */
   private construirProvisional(): void {
     this.guitarra.clear();
+    this.piezas.clear();
+    this.guitarra.add(this.piezas);
+    if (this.modelo) this.guitarra.add(this.modelo);
     const fin = trasteX(TRASTES) + 0.01;
     const madera = new MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.55 });
     const diapason = new Mesh(new BoxGeometry(fin + 0.012, 0.006, ANCHO_MEDIO), madera);
     diapason.position.set(fin / 2 - 0.006, -0.003, 0);
-    this.guitarra.add(diapason);
+    this.piezas.add(diapason);
     // El mástil se ensancha hacia el cuerpo: dos tapas laterales en ángulo lo simulan.
     const brillo = (color: number) =>
       new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.9 });
@@ -184,7 +294,7 @@ export class Guitarra3D {
       );
       borde.position.set(fin / 2, -0.002, (lado * anchoEn(fin / 2)) / 2);
       borde.rotation.y = -lado * Math.atan((ANCHO_FINAL_MITAD - ANCHO_CEJUELA_MITAD) / fin);
-      this.guitarra.add(borde);
+      this.piezas.add(borde);
     }
     const metal = new MeshStandardMaterial({ color: 0xdedad2, metalness: 0.9, roughness: 0.25 });
     for (let f = 0; f <= TRASTES; f++) {
@@ -195,7 +305,7 @@ export class Guitarra3D {
         f === 0 ? new MeshStandardMaterial({ color: 0xf2ead8 }) : metal,
       );
       alambre.position.set(x, 0.0012, 0);
-      this.guitarra.add(alambre);
+      this.piezas.add(alambre);
     }
     const punto = new MeshStandardMaterial({ color: 0x1a1410, roughness: 0.4 });
     for (const f of MARCAS) {
@@ -204,13 +314,13 @@ export class Guitarra3D {
       for (const z of zs) {
         const marca = new Mesh(new CylinderGeometry(0.0032, 0.0032, 0.001, 20), punto);
         marca.position.set(x, 0.0002, z);
-        this.guitarra.add(marca);
+        this.piezas.add(marca);
       }
     }
     // Clavijero y cuerpo (provisionales hasta tener los modelos reales).
     const clavijero = new Mesh(new BoxGeometry(0.17, 0.012, 0.075), madera);
     clavijero.position.set(-0.095, -0.006, 0.004);
-    this.guitarra.add(clavijero);
+    this.piezas.add(clavijero);
     const cuerpo = new Mesh(
       new ExtrudeGeometry(formaCuerpo(), {
         depth: 0.04,
@@ -229,9 +339,18 @@ export class Guitarra3D {
     );
     cuerpo.rotation.x = Math.PI / 2;
     cuerpo.position.set(trasteX(16), -0.008, 0);
-    this.guitarra.add(cuerpo);
+    this.piezas.add(cuerpo);
 
-    // Cuerdas: de la cejuela al puente, más gruesas las graves.
+    this.construirCuerdas();
+  }
+
+  /** Cuerdas de la cejuela al puente, repartidas en el ancho del mástil de la guitarra elegida. */
+  private construirCuerdas(): void {
+    for (const c of this.cuerdas) {
+      this.guitarra.remove(c);
+      c.geometry.dispose();
+      c.material.dispose();
+    }
     this.cuerdas = [];
     for (let s = 1; s <= this.numCuerdas; s++) {
       const grosor = 0.00045 + s * 0.00012 * (this.numCuerdas === 4 ? 1.6 : 1);
@@ -247,8 +366,8 @@ export class Guitarra3D {
       });
       const cuerda = new Mesh(geo, mat);
       // Sigue el ancho del diapasón: se abre hacia el puente.
-      const z0 = cuerdaZ(s, this.numCuerdas, 0);
-      const z1 = cuerdaZ(s, this.numCuerdas, ESCALA);
+      const z0 = cuerdaZ(s, this.numCuerdas, 0, this.anchos);
+      const z1 = cuerdaZ(s, this.numCuerdas, ESCALA, this.anchos);
       cuerda.position.set(ESCALA / 2, 0.004, (z0 + z1) / 2);
       cuerda.rotation.y = -Math.atan2(z1 - z0, ESCALA);
       this.guitarra.add(cuerda);
@@ -275,7 +394,7 @@ export class Guitarra3D {
       const n = this.notas[i]!;
       if (n.start > t + VENTANA) break;
       if (n.end < t - 0.3) continue;
-      const p = posicionNota(n.cuerda, n.traste, this.numCuerdas);
+      const p = posicionNota(n.cuerda, n.traste, this.numCuerdas, this.anchos);
       const v = this.nota(usadas++);
       const color = new Color(COLOR_CUERDA[n.cuerda - 1] ?? '#ffffff');
       const falta = n.start - t;
@@ -338,6 +457,8 @@ export class Guitarra3D {
     this.cuerdas.forEach((c, i) => {
       const prendida = sonando.has(i + 1);
       c.material.emissiveIntensity = prendida ? 3 : 0;
+      c.material.opacity = prendida || !this.modelo ? 1 : 0;
+      c.visible = c.material.opacity > 0;
       const temblor = prendida ? Math.sin(t * 90 + i) * 0.0006 : 0;
       c.position.y = 0.004 + temblor;
     });
@@ -412,6 +533,45 @@ export class Guitarra3D {
     }
     this.camera.lookAt(mira);
   }
+}
+
+/**
+ * Pinta un modelo que viene todo gris, por la forma de cada pieza (ya alineada): lo más ancho es
+ * el cuerpo (laca del color pedido); lo largo y arriba, el diapasón (madera oscura); lo largo de
+ * abajo y el clavijero, el mástil (madera clara); lo chico, herrajes (cromo) y pastillas (negro).
+ */
+function pintarPorForma(raiz: Object3D, colorCuerpo: number): void {
+  raiz.updateMatrixWorld(true);
+  const laca = new MeshPhysicalMaterial({
+    color: colorCuerpo,
+    roughness: 0.28,
+    clearcoat: 1,
+    clearcoatRoughness: 0.08,
+  });
+  const diapason = new MeshStandardMaterial({ color: 0x2b1a12, roughness: 0.7 });
+  const arce = new MeshStandardMaterial({ color: 0xc9925a, roughness: 0.5 });
+  const cromo = new MeshStandardMaterial({ color: 0xd9d9d9, metalness: 0.95, roughness: 0.22 });
+  const negro = new MeshStandardMaterial({ color: 0x141414, roughness: 0.45 });
+  const caja = new Box3();
+  const tam = new Vector3();
+  const centro = new Vector3();
+  raiz.traverse((o) => {
+    const m = o as Mesh;
+    if (!m.isMesh) return;
+    caja.setFromObject(m);
+    caja.getSize(tam);
+    caja.getCenter(centro);
+    if (tam.z > 0.15) m.material = laca;
+    else if (tam.x > 0.25) m.material = centro.y > -0.008 ? diapason : arce;
+    else if (centro.x < 0 && tam.x > 0.08) m.material = arce;
+    else if (tam.z > 0.03 && tam.x < 0.035 && tam.y < 0.03) m.material = negro;
+    else m.material = cromo;
+  });
+}
+
+function visibleHastaArriba(o: Object3D): boolean {
+  for (let p: Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
+  return true;
 }
 
 const ANCHO_MEDIO = (0.043 + 0.057) / 2;

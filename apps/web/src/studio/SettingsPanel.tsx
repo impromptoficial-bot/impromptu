@@ -82,6 +82,14 @@ const ESTILOS_TECLADO = [
   { value: 'plano', label: 'Plano' },
 ] as const;
 
+/** P25: las guitarras 3D a elegir (y la provisional, por si un equipo no puede con ellas). */
+const MODELOS_3D = [
+  { value: 'renend', label: 'Negra clásica' },
+  { value: 'kastorides', label: 'Azul' },
+  { value: 'logan', label: 'Roja superstrat' },
+  { value: 'provisional', label: 'Sencilla' },
+] as const;
+
 /** Pedido 63: desde dónde se mira la guitarra en 3D. */
 const CAMARAS_3D = [
   { value: 'baja', label: 'Baja (diagonal)' },
@@ -256,6 +264,14 @@ export function SettingsPanel() {
             checked={settings.show.vista3d === true}
             onChange={(vista3d) => setSettings({ show: { ...settings.show, vista3d } })}
           />
+          {settings.show.vista3d === true && (
+            <Chips
+              label="Guitarra"
+              options={MODELOS_3D}
+              value={settings.show.modelo3d ?? 'renend'}
+              onChange={(modelo3d) => setSettings({ show: { ...settings.show, modelo3d } })}
+            />
+          )}
           {settings.show.vista3d === true && (
             <Chips
               label="Cámara"

@@ -19,3 +19,4 @@ apps/mobile/release
 apps/mobile/app/src/main/assets
 # Manifiestos generados por scripts/muestras.mjs
 apps/web/public/instrumentos/
+apps/web/public/modelos3d/
