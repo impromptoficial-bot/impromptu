@@ -149,7 +149,7 @@ Con eso Claude sube las muestras y el modelo, y las apps los descargan la primer
 ## Lo que queda (resumen al 2026-11-17)
 
 ### Para que pruebe Jacobo
-0b. **Guitarra 3D, lo de la noche del 2026-12-20 (sin verificar por Jacobo):** que la intro (la cámara llega desde el espacio) se sienta bien; que las clavijas de las cuatro guitarras ya no se vean falsas; y las técnicas (bend, slide, hammer, pull, tap) en una pieza sacada de un audio de guitarra. También prender **"Mano translúcida"** y decir si se ve bien o estorba.
+0b. **Guitarra 3D, lo de la noche del 2026-12-20 (sin verificar por Jacobo):** que la intro (la cámara llega desde el espacio) se sienta bien; que las clavijas de las cuatro guitarras ya no se vean falsas; y las técnicas (bend, slide, hammer, pull, tap) en una pieza sacada de un audio de guitarra. También prender **"Mano translúcida"** (trae la púa) y decir si se ve bien o estorba, y mirar el **"Borde de neón"** (prendido por defecto) para decidir si se queda así.
 0a. **Guitarra 3D en la web (2026-12-20, sin verificar por Jacobo):** abrir "Guitarra arpegios", activar "Guitarra en 3D" y probar las cuatro guitarras con la cámara "Baja (diagonal)" en 16:9 y 9:16. Deben caer las notas con su número, las cuerdas que suenan deben vibrar en su color y la Negra no debe deslumbrar. Con la calibración hecha en Blender, cada nota debe caer en su traste y su cuerda, y las cuerdas que se encienden deben quedar sobre las del modelo.
 0. **Versión 0.2.0 (2026-12-20)**, encima de la que ya tiene:
    1. Celular: **sin desinstalar la 0.1.0**, abrir `apps/mobile/release/Impromptu-0.2.0.apk` y elegir "Actualizar". Revisar que salgan todas las grabaciones de antes, con sus notas y pedales, y que se abran y suenen.

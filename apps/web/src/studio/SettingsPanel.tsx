@@ -294,6 +294,13 @@ export function SettingsPanel() {
               onChange={(mano3d) => setSettings({ show: { ...settings.show, mano3d } })}
             />
           )}
+          {settings.show.vista3d === true && (
+            <Switch
+              label="Borde de neón"
+              checked={settings.show.neon3d !== false}
+              onChange={(neon3d) => setSettings({ show: { ...settings.show, neon3d } })}
+            />
+          )}
           {/* Pedido 63: las notas vienen desde lejos, como por un mástil que se aleja. */}
           <Switch
             label="Mástil en perspectiva"

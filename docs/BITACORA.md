@@ -23,6 +23,7 @@ Una entrada por sesión, la más reciente arriba.
 - Verificado: cuadros a 0; 0,8; 1,6; 2,4 y 3,3 s con la Negra y la Roja (`D:/.cache/claude-tmp/camara/intro*.png`). Lint, typecheck y pruebas en verde.
 - **Mano translúcida** (interruptor "Mano translúcida" en Ajustes → Guitarra 3D, apagado por defecto): la mano "Rigged hand" (CC BY-SA) en pose de garra, como un fantasma cian. Se baja solo si se pide; sigue el traste más bajo que se pisa (el índice en ese traste), se desliza suave entre posiciones y baja un poco en cada golpe. En la cámara baja va con opacidad 0,4; de frente y desde arriba baja a 0,16 porque, al estar tan cerca, tapaba las notas. Verificado con capturas del estudio real (Negra, Roja y Azul; 16:9 y 9:16), lint, typecheck, pruebas y e2e fase 11 en verde.
 - **Púa translúcida** (va con la mano, mismo interruptor): una púa de tamaño real entre las pastillas que salta a la cuerda que se pulsa y la cruza en cada golpe, alternando hacia abajo y hacia arriba si los golpes van seguidos. Los ligados, slides y taps no la mueven. Al rebobinar ya no se queda congelada. Verificado con capturas de cerca (Roja) y en cámara baja (Negra).
+- **Borde de neón del cuerpo** (interruptor "Borde de neón", prendido por defecto): contorno de luz alrededor del cuerpo, de cian (lado del mástil) a magenta (cola), como en Whammy. Técnica de casco invertido: una copia del cuerpo inflada 2 mm de la que solo se ven las caras traseras, en `packages/render/src/guitarra3d/neon.ts`. Solo prende del mástil hacia el cuerpo y debajo de la tapa, porque la Negra es una sola malla y sin ese filtro las cuerdas y los trastes se volvían tubos cian. Un primer intento con efecto Fresnel casi no se notaba. Verificado con capturas de las cuatro guitarras (baja, frente, arriba). Los destellos de color en los trastes de la Negra de frente ya estaban: son las luces de contorno reflejadas en el metal.
 - Falta (mano): los dedos no se mueven uno por uno según cuerda; es la misma pose que se desplaza. Mover cada dedo es el siguiente paso si a Jacobo le gusta la idea.
 
 ### 2026-12-20 (noche) · Las técnicas de guitarra se ven en 3D
@@ -67,7 +68,7 @@ Una entrada por sesión, la más reciente arriba.
   - La cámara baja hasta el clavijero cuando se toca en los primeros trastes.
   - La Sencilla tiene ahora cuerpo con cuernos, dos pastillas y puente.
 - Verificado: lint, typecheck y pruebas unitarias en verde. Capturas de las cuatro guitarras en 16:9 y 9:16 (`D:/.cache/claude-tmp/camara/hoy-*.png`) donde se ven las notas, la vibración y la Negra sin brillo. Las pruebas e2e de fase 11 se anotan en el commit.
-- Falta: que Jacobo lo vea en la web. Del estilo Whammy siguen faltando el borde de neón del cuerpo, la mano y la púa translúcidas, y el fondo de escenario.
+- Falta: que Jacobo lo vea en la web. Del estilo Whammy siguen faltando el borde de neón del cuerpo, la mano y la púa translúcidas, y el fondo de escenario. (Neón, mano y púa hechos el 2026-12-20; ver arriba.)
 
 ### 2026-12-20 · Release v0.2.0 en GitHub, actualizador, piano solo cuando se usa y cámara de guitarra tipo Whammy
 - Hecho:

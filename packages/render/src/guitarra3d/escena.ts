@@ -47,6 +47,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { alinear } from './alinear';
 import { desplazamientoBend, nombreTecnica, suave } from './tecnicas3d';
+import { ponerNeon } from './neon';
+import type { Neon } from './neon';
 import {
   ANCHOS_REALES,
   ESCALA,
@@ -160,6 +162,8 @@ export class Guitarra3D {
   private readonly texturasEtiqueta = new Map<string, CanvasTexture>();
   private camara: CamaraGuitarra = 'baja';
   private intro = true;
+  /** Borde de neón del cuerpo (Whammy). */
+  private neon: Neon = { fuerza: { value: 1 } };
   /** Mano translúcida que pisa (Whammy): se baja solo si se pide. */
   private mano: Group | null = null;
   private manoPedida = false;
@@ -218,6 +222,7 @@ export class Guitarra3D {
     this.scene.add(this.guitarra);
     this.scene.add(espacio());
     this.construirProvisional();
+    ponerNeon(this.piezas, this.guitarra, this.neon);
 
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -238,6 +243,7 @@ export class Guitarra3D {
     if (cuerdas !== this.numCuerdas) {
       this.numCuerdas = cuerdas;
       this.construirProvisional();
+      ponerNeon(this.piezas, this.guitarra, this.neon);
     }
     // Las piezas de demostración, las grabadas con el teclado y las del audio traen solo la altura:
     // la cuerda y el traste se calculan como en la vista 2D (las puestas a mano se respetan). Sin
@@ -296,6 +302,7 @@ export class Guitarra3D {
           `${base}${info.id}/${info.archivo ?? 'guitarra.gltf'}`,
         );
         cargado = this.alinearModelo(gltf.scene, info);
+        ponerNeon(cargado.obj, this.guitarra, this.neon);
         this.modelos.set(info.id, cargado);
       }
     }
@@ -403,6 +410,11 @@ export class Guitarra3D {
   /** Intro de cámara: al empezar la pieza, la cámara llega desde lejos (como Whammy). */
   setIntro(on: boolean): void {
     this.intro = on;
+  }
+
+  /** Borde de neón en el contorno del cuerpo (como Whammy). */
+  setNeon(on: boolean): void {
+    this.neon.fuerza.value = on ? 1 : 0;
   }
 
   /**

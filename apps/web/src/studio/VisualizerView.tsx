@@ -102,6 +102,7 @@ export function VisualizerView({
   useEffect(() => g3d?.setTake(take), [g3d, take]);
   useEffect(() => g3d?.setCamara(settings.show.camara3d ?? 'baja'), [g3d, settings.show.camara3d]);
   useEffect(() => g3d?.setIntro(settings.show.intro3d !== false), [g3d, settings.show.intro3d]);
+  useEffect(() => g3d?.setNeon(settings.show.neon3d !== false), [g3d, settings.show.neon3d]);
   useEffect(() => {
     void g3d?.setMano(settings.show.mano3d === true);
   }, [g3d, settings.show.mano3d]);
