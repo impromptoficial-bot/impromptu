@@ -170,6 +170,12 @@ export class Guitarra3D {
   /** Traste del índice (el más bajo que se pisa ahora o enseguida) y cuándo empezó la última nota. */
   private manoTraste = 5;
   private ultimoGolpe = -10;
+  /** Púa translúcida: va a la cuerda que se pulsa y la cruza en cada golpe (con la mano). */
+  private pua: Mesh | null = null;
+  private puaZ = 0;
+  private puaCuerda = 3;
+  private puaGolpe = -10;
+  private puaSentido = 1;
   private foco = 0.25;
   private guias: { grupo: Group; anchos: Anchos } | null = null;
 
@@ -441,8 +447,42 @@ export class Guitarra3D {
       mano.rotation.y = -Math.PI / 2;
       this.mano = mano;
       this.scene.add(mano);
+      this.pua = this.crearPua(fantasma);
+      this.scene.add(this.pua);
     }
     if (this.mano) this.mano.visible = this.manoPedida;
+    if (this.pua) this.pua.visible = this.manoPedida;
+  }
+
+  /** Púa de 28 × 26 mm (tamaño real), con la punta hacia la cuerda y la cara contra ella. */
+  private crearPua(material: MeshStandardMaterial): Mesh {
+    const f = new Shape();
+    f.moveTo(0, 0);
+    f.bezierCurveTo(0.008, 0.004, 0.013, 0.014, 0.013, 0.021);
+    f.bezierCurveTo(0.013, 0.03, -0.013, 0.03, -0.013, 0.021);
+    f.bezierCurveTo(-0.013, 0.014, -0.008, 0.004, 0, 0);
+    const geo = new ExtrudeGeometry(f, { depth: 0.0008, bevelEnabled: false });
+    geo.translate(0, 0, -0.0004);
+    const pua = new Mesh(geo, material);
+    pua.frustumCulled = false;
+    pua.visible = false;
+    return pua;
+  }
+
+  private moverPua(t: number): void {
+    const pua = this.pua;
+    if (!pua?.visible) return;
+    // Entre las dos pastillas, donde se pulsa de verdad.
+    const x = ESCALA - 0.1;
+    const objetivo = cuerdaZ(this.puaCuerda, this.numCuerdas, x, this.anchos);
+    const g = Math.min(1, Math.max(0, (t - this.puaGolpe) / 0.12));
+    // Antes del golpe espera a un lado de la cuerda; al pulsar la cruza (abajo o arriba, alternado).
+    const cruce = (suave(g) - 0.5) * 0.009 * this.puaSentido;
+    this.puaZ += (objetivo - this.puaZ) * 0.3;
+    const hunde = Math.sin(Math.PI * g) * 0.002;
+    pua.position.set(x, 0.0035 - hunde, this.puaZ + cruce);
+    // Inclinada hacia el puente, como se sostiene, y girando un poco al cruzar.
+    pua.rotation.set(0, 0, -0.35 + cruce * 20);
   }
 
   private moverMano(t: number): void {
@@ -471,6 +511,7 @@ export class Guitarra3D {
   render(t: number): void {
     this.actualizarNotas(t);
     this.moverMano(t);
+    this.moverPua(t);
     this.colocarCamara(t);
     this.composer.render();
   }
@@ -699,6 +740,9 @@ export class Guitarra3D {
   // ---------------------------------------------------------------- notas
 
   private actualizarNotas(t: number): void {
+    // Si se rebobina, los golpes guardados quedarían en el futuro y la mano y la púa se congelarían.
+    if (this.puaGolpe > t) this.puaGolpe = -10;
+    if (this.ultimoGolpe > t) this.ultimoGolpe = -10;
     // Primera nota que todavía puede verse (búsqueda binaria por inicio).
     let lo = 0;
     let hi = this.notas.length;
@@ -729,6 +773,14 @@ export class Guitarra3D {
       if (n.traste > 0 && falta < 0.25 && n.end > t) {
         pisados = Math.min(pisados, n.traste);
         if (falta <= 0) this.ultimoGolpe = Math.max(this.ultimoGolpe, n.start);
+      }
+      // La púa solo pulsa: los ligados, slides y taps no la mueven.
+      if (falta <= 0 && n.desde === undefined && n.tecnica !== 'tap' && n.start > this.puaGolpe) {
+        if (t - n.start < 0.5) {
+          this.puaSentido = n.start - this.puaGolpe < 0.3 ? -this.puaSentido : 1;
+          this.puaGolpe = n.start;
+          this.puaCuerda = n.cuerda;
+        }
       }
       if (falta > 0) {
         // Cae hasta su traste: más cerca, más rápido no; constante y legible.
