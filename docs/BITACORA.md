@@ -14,6 +14,19 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-20 (noche) · Las técnicas de guitarra se ven en 3D
+- Pedido de Jacobo: "el entendimiento de cada técnica y cómo se debería ver, es importante eso".
+- Hecho (`escena.ts`, `tecnicas3d.ts`):
+  - la vista 3D ahora reconoce las técnicas (`conTecnicas`), igual que la 2D;
+  - **bend**: la nota se corre empujando la cuerda (las agudas hacia las graves y al revés, unos 3,5 mm por semitono), con una flecha curva y la etiqueta "bend ½ / 1 / 1½";
+  - **slide**: la nota de antes se desliza por la cuerda hasta el traste nuevo, sobre un riel con flecha;
+  - **hammer y pull**: un arco de la nota anterior a la nueva, sin el anillo de golpe de púa (es la misma pulsación);
+  - **tap**: anillo blanco grande;
+  - cada técnica lleva su nombre en una pastilla sobre la nota, desde 1,1 s antes de llegar.
+- Además, el metal de la Roja (cuerdas y trastes) refleja menos: de frente encandilaba.
+- Verificado: pieza de prueba con las cinco técnicas renderizada en momentos clave, con la cámara de frente y la baja, en la Roja y la Negra (capturas en `D:/.cache/claude-tmp/camara/tec*.png`). 4 pruebas nuevas en `tecnicas3d.test.ts`. Lint, typecheck y pruebas en verde.
+- Falta: vibrato, muteo y armónicos no existen todavía en el modelo de datos (`Tecnica`). Agregarlos es otro paso (detección y tablatura).
+
 ### 2026-12-20 (noche) · Modelos de guitarra preparados, con puntos en cada traste, y clavijas que no se ven falsas
 - Pedido de Jacobo: mejorar las guitarras, sobre todo las clavijas ("se ve muy falso"), y ponerle al modelo puntos para saber dónde están los trastes.
 - Hecho:

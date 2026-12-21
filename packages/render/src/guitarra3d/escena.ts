@@ -1,5 +1,5 @@
-import { AFINACIONES, asignarTrastes } from '@impromptu/core';
-import type { NoteEvent, Take } from '@impromptu/core';
+import { AFINACIONES, asignarTrastes, conTecnicas } from '@impromptu/core';
+import type { NoteEvent, Take, Tecnica } from '@impromptu/core';
 import type { Object3D } from 'three';
 import {
   ACESFilmicToneMapping,
@@ -43,6 +43,7 @@ import { COLOR_CUERDA } from '../instrumentos';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { alinear } from './alinear';
+import { desplazamientoBend, nombreTecnica, suave } from './tecnicas3d';
 import {
   ANCHOS_REALES,
   ESCALA,
@@ -92,6 +93,9 @@ const ALTURA_CAIDA = 0.32;
 const MAX_NOTAS = 96;
 /** Reflejo del estudio por omisión (cada modelo puede pedir otro). */
 const ENTORNO = 0.5;
+/** Puntos a lo largo de la cinta de una técnica. */
+const SEG_CINTA = 24;
+const BLANCO = new Color(0xffffff);
 /** Puntos a lo largo de la banda de vibración de una cuerda. */
 const SEG_VIBRA = 48;
 
@@ -100,6 +104,10 @@ interface NotaVisible {
   numero: Sprite;
   estela: Mesh<BoxGeometry, MeshBasicMaterial>;
   anillo: Mesh<RingGeometry, MeshBasicMaterial>;
+  /** Nombre de la técnica (bend, slide, hammer, pull, tap) sobre la nota. */
+  etiqueta: Sprite;
+  /** Cinta de la técnica: arco del ligado, riel del slide o flecha del bend. */
+  cinta: Mesh<BufferGeometry, MeshBasicMaterial>;
 }
 
 interface NotaCuerda {
@@ -107,6 +115,15 @@ interface NotaCuerda {
   end: number;
   cuerda: number;
   traste: number;
+  tecnica?: Tecnica;
+  /** Semitonos que sube el bend. */
+  bend?: number;
+  /** Traste de la nota anterior en la misma cuerda (de donde viene un slide o un ligado). */
+  desde?: number;
+  /** Traste al que se desliza esta nota al terminar (la siguiente es un slide). */
+  hacia?: number;
+  /** Cuándo empieza la nota a la que se desliza. */
+  llega?: number;
 }
 
 export class Guitarra3D {
@@ -132,6 +149,7 @@ export class Guitarra3D {
   private notas: NotaCuerda[] = [];
   private readonly visibles: NotaVisible[] = [];
   private readonly texturasNumero = new Map<number, CanvasTexture>();
+  private readonly texturasEtiqueta = new Map<string, CanvasTexture>();
   private camara: CamaraGuitarra = 'baja';
   private foco = 0.25;
   private guias: { grupo: Group; anchos: Anchos } | null = null;
@@ -195,13 +213,36 @@ export class Guitarra3D {
     const fuente =
       propias.length > 0 ? propias : (take?.tracks ?? []).filter((t) => t.instrument !== 'drums');
     const originales = fuente.flatMap((t) => t.notes as NoteEvent[]);
-    const conTraste = asignarTrastes(originales, bajo ? AFINACIONES.bajo : AFINACIONES.estandar);
+    const conTraste = conTecnicas(
+      asignarTrastes(originales, bajo ? AFINACIONES.bajo : AFINACIONES.estandar),
+    );
     const lista: NotaCuerda[] = [];
     for (const n of conTraste) {
       if (n.string === undefined || n.fret === undefined) continue;
-      lista.push({ start: n.start, end: n.end, cuerda: n.string, traste: n.fret });
+      lista.push({
+        start: n.start,
+        end: n.end,
+        cuerda: n.string,
+        traste: n.fret,
+        ...(n.tecnica ? { tecnica: n.tecnica } : {}),
+        ...(n.bend !== undefined ? { bend: n.bend } : {}),
+      });
     }
-    this.notas = lista.sort((a, b) => a.start - b.start);
+    lista.sort((a, b) => a.start - b.start);
+    // Slides y ligados vienen de la nota anterior en la misma cuerda (así los marca conTecnicas).
+    const ultima = new Map<number, NotaCuerda>();
+    for (const n of lista) {
+      const previa = ultima.get(n.cuerda);
+      if (previa && n.tecnica && n.tecnica !== 'bend' && n.tecnica !== 'tap') {
+        n.desde = previa.traste;
+        if (n.tecnica.startsWith('slide')) {
+          previa.hacia = n.traste;
+          previa.llega = n.start;
+        }
+      }
+      ultima.set(n.cuerda, n);
+    }
+    this.notas = lista;
   }
 
   /**
@@ -346,6 +387,7 @@ export class Guitarra3D {
     this.scene.environment?.dispose();
     this.renderer.dispose();
     for (const tex of this.texturasNumero.values()) tex.dispose();
+    for (const tex of this.texturasEtiqueta.values()) tex.dispose();
   }
 
   // ---------------------------------------------------------------- guitarra provisional
@@ -589,6 +631,7 @@ export class Guitarra3D {
       v.numero.scale.set(0.012 * esc, 0.012 * esc, 1);
       const color = new Color(COLOR_CUERDA[n.cuerda - 1] ?? '#ffffff');
       const falta = n.start - t;
+      this.tecnica(v, n, t, color, esc);
       if (falta > 0) {
         // Cae hasta su traste: más cerca, más rápido no; constante y legible.
         const y = 0.006 + (falta / VENTANA) * ALTURA_CAIDA;
@@ -623,20 +666,23 @@ export class Guitarra3D {
             sonando.set(n.cuerda, { x: n.traste > 0 ? trasteX(n.traste) : 0, desde: n.start });
         }
         const apaga = vive ? 1 : Math.max(0, 1 - (t - n.end) / 0.3);
-        v.disco.position.set(p.x, 0.006, p.z);
+        const corrido = this.corrimiento(n, t);
+        v.disco.position.set(p.x + corrido.x, 0.006, p.z + corrido.z);
         v.disco.material.color.copy(color);
         v.disco.material.emissive.copy(color);
         v.disco.material.emissiveIntensity = 0.55 * apaga;
         v.disco.visible = apaga > 0;
-        v.numero.position.set(p.x, 0.006 + 0.012 * esc, p.z);
+        v.numero.position.set(p.x + corrido.x, 0.006 + 0.012 * esc, p.z + corrido.z);
         v.numero.material.map = this.texturaNumero(n.traste);
         v.numero.visible = apaga > 0;
         v.estela.visible = false;
         const onda = Math.min(1, (t - n.start) / 0.35);
-        v.anillo.visible = onda < 1;
+        // Un ligado (hammer, pull) o un slide no se pulsa con la púa: no hay golpe.
+        const sinGolpe = n.desde !== undefined;
+        v.anillo.visible = onda < 1 && !sinGolpe;
         v.anillo.position.set(p.x, 0.0035, p.z);
-        v.anillo.scale.setScalar((1 + onda * 2.5) * esc);
-        v.anillo.material.color.copy(color);
+        v.anillo.scale.setScalar((1 + onda * (n.tecnica === 'tap' ? 3.5 : 2.5)) * esc);
+        v.anillo.material.color.copy(n.tecnica === 'tap' ? BLANCO : color);
         v.anillo.material.opacity = 0.9 * (1 - onda);
       }
       if (falta < 1.5) {
@@ -647,6 +693,7 @@ export class Guitarra3D {
     for (let i = usadas; i < this.visibles.length; i++) {
       const v = this.visibles[i]!;
       v.disco.visible = v.numero.visible = v.estela.visible = v.anillo.visible = false;
+      v.etiqueta.visible = v.cinta.visible = false;
     }
     // Las cuerdas que suenan se encienden y tiemblan.
     this.cuerdas.forEach((c, i) => {
@@ -687,11 +734,140 @@ export class Guitarra3D {
         new MeshBasicMaterial({ transparent: true, depthWrite: false, side: 2 }),
       );
       anillo.rotation.x = -Math.PI / 2;
-      this.scene.add(disco, numero, estela, anillo);
-      v = { disco, numero, estela, anillo };
+      const etiqueta = new Sprite(new SpriteMaterial({ depthTest: false, transparent: true }));
+      const cintaGeo = new BufferGeometry();
+      cintaGeo.setAttribute(
+        'position',
+        new BufferAttribute(new Float32Array(SEG_CINTA * 2 * 3), 3),
+      );
+      const idx: number[] = [];
+      for (let k = 0; k < SEG_CINTA - 1; k++) {
+        const a = k * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+      cintaGeo.setIndex(idx);
+      const cinta = new Mesh(
+        cintaGeo,
+        new MeshBasicMaterial({ transparent: true, depthWrite: false, side: 2 }),
+      );
+      cinta.frustumCulled = false;
+      this.scene.add(disco, numero, estela, anillo, etiqueta, cinta);
+      v = { disco, numero, estela, anillo, etiqueta, cinta };
       this.visibles.push(v);
     }
     return v;
+  }
+
+  /**
+   * Cuánto se corre el disco de una nota que suena: el bend empuja la cuerda a lo ancho del
+   * diapasón (las agudas hacia las graves y al revés, como se hace con la mano) y el slide lleva la
+   * nota por la cuerda hasta el traste siguiente al final.
+   */
+  private corrimiento(n: NotaCuerda, t: number): { x: number; z: number } {
+    const dur = Math.max(0.05, n.end - n.start);
+    if (n.tecnica === 'bend') {
+      const k = suave(Math.min(1, (t - n.start) / (dur * 0.4)));
+      const lado = n.cuerda <= 3 ? -1 : 1;
+      return { x: 0, z: lado * desplazamientoBend(n.bend) * k };
+    }
+    if (n.hacia !== undefined && n.llega !== undefined) {
+      const ini = Math.min(n.end, n.llega) - Math.min(0.18, dur * 0.5);
+      const k = suave(Math.max(0, Math.min(1, (t - ini) / Math.max(0.05, n.llega - ini))));
+      const a = posicionNota(n.cuerda, n.traste, this.numCuerdas, this.anchos);
+      const b = posicionNota(n.cuerda, n.hacia, this.numCuerdas, this.anchos);
+      return { x: (b.x - a.x) * k, z: (b.z - a.z) * k };
+    }
+    return { x: 0, z: 0 };
+  }
+
+  /**
+   * Cómo se ve cada técnica (Jacobo: "el entendimiento de cada técnica y cómo se debería ver"):
+   * - bend: flecha curva hacia donde se empuja la cuerda y cuánto sube (½, 1, 1½);
+   * - slide: riel con flecha por la cuerda, del traste de antes al nuevo;
+   * - hammer y pull: arco de la nota anterior a esta, sin golpe de púa (es la misma pulsación);
+   * - tap: anillo blanco grande (lo pisa la otra mano).
+   * Todo con el nombre de la técnica sobre la nota, desde poco antes de que llegue.
+   */
+  private tecnica(v: NotaVisible, n: NotaCuerda, t: number, color: Color, esc: number): void {
+    const falta = n.start - t;
+    const ventana = falta < 1.1 && t < n.end + 0.25;
+    if (!n.tecnica || !ventana) {
+      v.etiqueta.visible = v.cinta.visible = false;
+      return;
+    }
+    const aparece = Math.min(1, (1.1 - falta) / 0.3);
+    const apaga = t > n.end ? Math.max(0, 1 - (t - n.end) / 0.25) : 1;
+    const alfa = Math.max(0, Math.min(aparece, apaga));
+    const p = posicionNota(n.cuerda, n.traste, this.numCuerdas, this.anchos);
+    // Etiqueta sobre el lugar de llegada.
+    const texto = nombreTecnica(n);
+    v.etiqueta.material.map = this.texturaEtiqueta(texto);
+    v.etiqueta.material.opacity = alfa;
+    const ancho = 0.019 * esc * (0.6 + texto.length * 0.23);
+    v.etiqueta.scale.set(ancho, 0.0135 * esc, 1);
+    v.etiqueta.position.set(p.x, 0.006 + 0.03 * esc, p.z);
+    v.etiqueta.visible = alfa > 0;
+    // Cinta.
+    const puntos: Vector3[] = [];
+    let anchoCinta = 0.0017 * esc;
+    if (n.tecnica === 'bend') {
+      const lado = n.cuerda <= 3 ? -1 : 1;
+      const d = desplazamientoBend(n.bend) + 0.004;
+      for (let k = 0; k < SEG_CINTA; k++) {
+        const u = k / (SEG_CINTA - 1);
+        puntos.push(new Vector3(p.x, 0.0065 + Math.sin(u * Math.PI) * 0.006, p.z + lado * d * u));
+      }
+    } else if (n.desde !== undefined) {
+      const a = posicionNota(n.cuerda, n.desde, this.numCuerdas, this.anchos);
+      const alto = n.tecnica.startsWith('slide') ? 0.0005 : 0.011;
+      for (let k = 0; k < SEG_CINTA; k++) {
+        const u = k / (SEG_CINTA - 1);
+        puntos.push(
+          new Vector3(
+            a.x + (p.x - a.x) * u,
+            0.0062 + Math.sin(u * Math.PI) * alto,
+            a.z + (p.z - a.z) * u,
+          ),
+        );
+      }
+      if (n.tecnica.startsWith('slide')) anchoCinta *= 1.4;
+    }
+    if (puntos.length === 0) {
+      v.cinta.visible = false;
+      return;
+    }
+    trazarCinta(v.cinta.geometry, puntos, anchoCinta);
+    // Más clara que la cuerda, para que se lea sobre maderas claras y oscuras.
+    v.cinta.material.color.copy(color).lerp(BLANCO, 0.35);
+    v.cinta.material.opacity = alfa;
+    v.cinta.visible = alfa > 0;
+  }
+
+  /** Nombre de la técnica en una pastilla oscura (una textura por texto). */
+  private texturaEtiqueta(texto: string): CanvasTexture {
+    let tex = this.texturasEtiqueta.get(texto);
+    if (!tex) {
+      const c = document.createElement('canvas');
+      c.height = 64;
+      c.width = Math.round(64 * (0.6 + texto.length * 0.23));
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = 'rgba(12,8,20,0.85)';
+      ctx.beginPath();
+      ctx.roundRect(2, 6, c.width - 4, 52, 26);
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 32px Archivo, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(texto, c.width / 2, 34);
+      tex = new CanvasTexture(c);
+      tex.colorSpace = SRGBColorSpace;
+      this.texturasEtiqueta.set(texto, tex);
+    }
+    return tex;
   }
 
   /** Número del traste en un círculo claro (se dibuja una vez por número). */
@@ -794,9 +970,20 @@ function pintarPorForma(raiz: Object3D, colorCuerpo: number): void {
   });
   const diapason = new MeshStandardMaterial({ color: 0x2b1a12, roughness: 0.7 });
   const arce = new MeshStandardMaterial({ color: 0xc9925a, roughness: 0.5 });
-  const cromo = new MeshStandardMaterial({ color: 0xd9d9d9, metalness: 0.95, roughness: 0.22 });
+  // Metal con poco reflejo del estudio: con el normal, trastes y cuerdas encandilaban de frente.
+  const cromo = new MeshStandardMaterial({
+    color: 0xb9b6b0,
+    metalness: 0.95,
+    roughness: 0.45,
+    envMapIntensity: 0.35,
+  });
   const negro = new MeshStandardMaterial({ color: 0x141414, roughness: 0.45 });
-  const niquel = new MeshStandardMaterial({ color: 0xc8c4bc, metalness: 0.9, roughness: 0.3 });
+  const niquel = new MeshStandardMaterial({
+    color: 0x8f8b84,
+    metalness: 0.9,
+    roughness: 0.6,
+    envMapIntensity: 0.3,
+  });
   const caja = new Box3();
   const tam = new Vector3();
   const centro = new Vector3();
@@ -865,4 +1052,31 @@ function formaClavijero(): Shape {
   f.bezierCurveTo(-0.022, -0.03, -0.012, -0.0215, 0.001, -0.0215);
   f.closePath();
   return f;
+}
+
+/**
+ * Escribe una cinta plana a lo largo de una línea de puntos. El ancho va perpendicular a la línea
+ * y en horizontal, y al final se abre y se cierra en punta: una flecha.
+ */
+function trazarCinta(geo: BufferGeometry, puntos: readonly Vector3[], ancho: number): void {
+  const pos = geo.getAttribute('position') as BufferAttribute;
+  const arriba = new Vector3(0, 1, 0);
+  const tan = new Vector3();
+  const lado = new Vector3();
+  const n = puntos.length;
+  for (let k = 0; k < n; k++) {
+    const a = puntos[Math.max(0, k - 1)]!;
+    const b = puntos[Math.min(n - 1, k + 1)]!;
+    tan.subVectors(b, a).normalize();
+    lado.crossVectors(tan, arriba);
+    if (lado.lengthSq() < 1e-8) lado.set(0, 0, 1);
+    lado.normalize();
+    const u = k / (n - 1);
+    // Cuerpo de la flecha y, en el último 20 %, la punta.
+    const w = u < 0.8 ? ancho : ancho * 2.6 * (1 - (u - 0.8) / 0.2);
+    const q = puntos[k]!;
+    pos.setXYZ(k * 2, q.x - lado.x * w, q.y - lado.y * w, q.z - lado.z * w);
+    pos.setXYZ(k * 2 + 1, q.x + lado.x * w, q.y + lado.y * w, q.z + lado.z * w);
+  }
+  pos.needsUpdate = true;
 }
