@@ -72,6 +72,10 @@ interface AjusteCamara {
   arriba?: [number, number, number];
   entorno?: number;
   exposicion?: number;
+  /** Puntos rojos donde la escena pone cada traste de cada cuerda (para comparar con el modelo). */
+  guias?: boolean;
+  /** Oculta notas y vibraciones (para medir el modelo sin que tapen). */
+  sinNotas?: boolean;
 }
 
 export interface OpcionesGuitarra3D {
@@ -129,6 +133,7 @@ export class Guitarra3D {
   private readonly texturasNumero = new Map<number, CanvasTexture>();
   private camara: CamaraGuitarra = 'baja';
   private foco = 0.25;
+  private guias: { grupo: Group; anchos: Anchos } | null = null;
 
   private constructor(opts: OpcionesGuitarra3D) {
     this.renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -285,12 +290,33 @@ export class Guitarra3D {
       .makeTranslation(a.desplazamiento[0], a.desplazamiento[1], a.desplazamiento[2])
       .multiply(new Matrix4().makeScale(a.escala, a.escala, a.escala))
       .multiply(rot);
+    // Solo para calibrar los modelos (scripts de medición): la matriz con que se acomodó cada uno antes de la
+    // calibración (`scripts/guitarras3d/`).
+    const g = globalThis as { __medirGuitarra?: Record<string, number[]> };
+    if (g.__medirGuitarra) g.__medirGuitarra[info.id] = [...matriz.elements];
+    let anchos: Anchos = a.anchos;
+    const c = info.calibre;
+    if (c) {
+      // La alineación automática deja el mástil un poco girado y con otra escala (Jacobo vio las
+      // notas fuera de su traste): se corrige con lo medido en el modelo. Cejuela al origen, el
+      // mástil derecho sobre +x y la escala real; las cuerdas siguen a 4 mm de altura.
+      const k = ESCALA / c.escala;
+      const correccion = new Matrix4()
+        .makeTranslation(0, 0.004 * (1 - k), 0)
+        .multiply(new Matrix4().makeScale(k, k, k))
+        .multiply(new Matrix4().makeRotationY(c.giro))
+        .multiply(new Matrix4().makeTranslation(-c.cejuela[0], 0, -c.cejuela[1]));
+      matriz.premultiply(correccion);
+      const w0 = c.anchos[0] * k;
+      const w12 = c.anchos[1] * k;
+      anchos = [w0, w0 + ((w12 - w0) * trasteX(TRASTES)) / trasteX(12)];
+    }
     const envoltura = new Group();
     envoltura.matrixAutoUpdate = false;
     envoltura.matrix.copy(matriz);
     envoltura.add(escena);
     if (info.pintar) pintarPorForma(envoltura, info.pintar.cuerpo);
-    return { obj: envoltura, anchos: a.anchos };
+    return { obj: envoltura, anchos };
   }
 
   setCamara(c: CamaraGuitarra): void {
@@ -678,6 +704,28 @@ export class Guitarra3D {
       this.camera.up.set(...(ajuste.arriba ?? [0, 1, 0]));
       if (ajuste.entorno !== undefined) this.scene.environmentIntensity = ajuste.entorno;
       if (ajuste.exposicion !== undefined) this.renderer.toneMappingExposure = ajuste.exposicion;
+      if (ajuste.sinNotas) {
+        for (const v of this.visibles)
+          v.disco.visible = v.numero.visible = v.estela.visible = v.anillo.visible = false;
+        for (const v of this.vibraciones) v.visible = false;
+      }
+      if (ajuste.guias && this.guias?.anchos !== this.anchos) {
+        if (this.guias) this.scene.remove(this.guias.grupo);
+        const grupo = new Group();
+        const rojo = new MeshBasicMaterial({ color: 0xff0000, depthTest: false });
+        const bola = new CylinderGeometry(0.0012, 0.0012, 0.001, 8);
+        for (let f = 0; f <= 15; f++) {
+          for (let c = 1; c <= this.numCuerdas; c++) {
+            const x = trasteX(f);
+            const m = new Mesh(bola, rojo);
+            m.position.set(x, 0.006, cuerdaZ(c, this.numCuerdas, x, this.anchos));
+            m.renderOrder = 10;
+            grupo.add(m);
+          }
+        }
+        this.scene.add(grupo);
+        this.guias = { grupo, anchos: this.anchos };
+      }
     }
     this.camera.lookAt(mira);
   }

@@ -149,7 +149,7 @@ Con eso Claude sube las muestras y el modelo, y las apps los descargan la primer
 ## Lo que queda (resumen al 2026-11-17)
 
 ### Para que pruebe Jacobo
-0a. **Guitarra 3D en la web (2026-12-20, sin verificar por Jacobo):** abrir "Guitarra arpegios", activar "Guitarra en 3D" y probar las cuatro guitarras con la cámara "Baja (diagonal)" en 16:9 y 9:16. Deben caer las notas con su número, las cuerdas que suenan deben vibrar en su color y la Negra no debe deslumbrar.
+0a. **Guitarra 3D en la web (2026-12-20, sin verificar por Jacobo):** abrir "Guitarra arpegios", activar "Guitarra en 3D" y probar las cuatro guitarras con la cámara "Baja (diagonal)" en 16:9 y 9:16. Deben caer las notas con su número, las cuerdas que suenan deben vibrar en su color y la Negra no debe deslumbrar. Con la calibración hecha en Blender, cada nota debe caer en su traste y su cuerda, y las cuerdas que se encienden deben quedar sobre las del modelo.
 0. **Versión 0.2.0 (2026-12-20)**, encima de la que ya tiene:
    1. Celular: **sin desinstalar la 0.1.0**, abrir `apps/mobile/release/Impromptu-0.2.0.apk` y elegir "Actualizar". Revisar que salgan todas las grabaciones de antes, con sus notas y pedales, y que se abran y suenen.
    2. PC: instalar `apps/desktop/release/Impromptu-0.2.0-instalador.exe` encima; revisar que sigan las tomas guardadas. En el estudio, Ajustes → "Sonido del piano": comparar "Estudio (FLAC)" con "Ligero (MP3)" tocando el Yamaha y con una grabación del micrófono.

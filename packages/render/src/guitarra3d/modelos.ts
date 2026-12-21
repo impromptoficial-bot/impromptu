@@ -17,6 +17,19 @@ export interface ModeloGuitarra {
   trasteUnion?: number;
   /** Reflejo del estudio (0–1). La Negra tiene mucho metal y con el valor normal (0.5) deslumbra. */
   entorno?: number;
+  /**
+   * Calibración medida en Blender sobre los vértices del modelo ya acomodado por `alinear`
+   * (2026-12-20, `scripts/guitarras3d/`): centro de la cejuela (x, z), giro del mástil (rad), escala
+   * (cejuela → puente, ajustada a los alambres de los trastes) y ancho del diapasón en la cejuela
+   * y en el traste 12. Con esto las notas caen justo en su traste y su cuerda. Si cambia `alinear`,
+   * hay que volver a medir.
+   */
+  calibre?: {
+    cejuela: readonly [number, number];
+    giro: number;
+    escala: number;
+    anchos: readonly [number, number];
+  };
   /** Largo total real (m) y distancia de la punta del clavijero a la cejuela (m). */
   largo: number;
   cejuela: number;
@@ -30,10 +43,29 @@ export const MODELOS_GUITARRA: readonly ModeloGuitarra[] = [
     ocultar: ['SM_Gitar_Cizikli'],
     frente: -1,
     entorno: 0.15,
+    calibre: {
+      cejuela: [0.02036, -0.01045],
+      giro: 0.05209,
+      escala: 0.83475,
+      anchos: [0.05627, 0.07837],
+    },
     largo: 0.99,
     cejuela: 0.24,
   },
-  { id: 'kastorides', nombre: 'Azul', autor: 'Kastorides', frente: -1, largo: 0.99, cejuela: 0.24 },
+  {
+    id: 'kastorides',
+    nombre: 'Azul',
+    autor: 'Kastorides',
+    frente: -1,
+    calibre: {
+      cejuela: [0.03882, -0.00359],
+      giro: 0.02702,
+      escala: 0.69257,
+      anchos: [0.04497, 0.0558],
+    },
+    largo: 0.99,
+    cejuela: 0.24,
+  },
   {
     id: 'logan',
     nombre: 'Roja superstrat',
@@ -41,6 +73,12 @@ export const MODELOS_GUITARRA: readonly ModeloGuitarra[] = [
     trasteUnion: 19,
     pintar: { cuerpo: 0xb3123c },
     frente: -1,
+    calibre: {
+      cejuela: [0.01961, -0.01528],
+      giro: 0.0808,
+      escala: 0.79521,
+      anchos: [0.04906, 0.06342],
+    },
     largo: 0.99,
     cejuela: 0.22,
   },

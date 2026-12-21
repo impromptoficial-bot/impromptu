@@ -14,6 +14,12 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-20 · Guitarras 3D calibradas con Blender: las notas caen en su traste
+- Lo que vio Jacobo: "las notas tienen que caer en el traste que es", "las cuerdas de la de abajo están corridas" y "el cálculo de trastes no está bien". Propuso usar Blender.
+- Causa: la alineación automática adivina el eje por la forma de toda la guitarra (el cuerpo es asimétrico). Por eso la Negra quedó girada 3,0° y la Roja 4,6°, y las tres con otra escala (0,835, 0,693 y 0,795 en vez de 0,648). Las notas, las cuerdas de la escena y la vibración quedaban fuera de los trastes y las cuerdas del modelo.
+- Hecho: con Blender (`D:\Herramientas\blender-5.2.4`) se sacaron los vértices de cada modelo en coordenadas de la escena. Se midieron los dos extremos de cada alambre de traste (en la Azul, los puntos del diapasón) y se ajustó la regla de los doce semitonos. Error máximo: 3,2 mm, 2,7 mm y 1,2 mm. El resultado va en `calibre` de `modelos.ts` y corrige cada modelo: cejuela al origen, mástil derecho y escala real. Scripts y pasos en `scripts/guitarras3d/LEEME.md`. No se tocaron los archivos de los modelos.
+- Verificado: vista desde arriba con guías rojas (`__camaraGuitarra.guias`) sobre los alambres de las tres guitarras. Capturas en 16:9 y 9:16 con las notas en su traste. Lint, typecheck y pruebas en verde.
+
 ### 2026-12-20 · La guitarra 3D por fin funciona: notas cayendo, cuerdas que vibran y la Negra sin deslumbrar
 - Lo que vio Jacobo: "la negra brilla muchísimo, y ninguna muestra las notas cayendo, ni las cuerdas vibrando, ni nada".
 - Causas encontradas:
