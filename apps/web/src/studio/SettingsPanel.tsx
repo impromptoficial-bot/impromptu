@@ -287,6 +287,13 @@ export function SettingsPanel() {
               onChange={(intro3d) => setSettings({ show: { ...settings.show, intro3d } })}
             />
           )}
+          {settings.show.vista3d === true && (
+            <Switch
+              label="Mano translúcida"
+              checked={settings.show.mano3d === true}
+              onChange={(mano3d) => setSettings({ show: { ...settings.show, mano3d } })}
+            />
+          )}
           {/* Pedido 63: las notas vienen desde lejos, como por un mástil que se aleja. */}
           <Switch
             label="Mástil en perspectiva"

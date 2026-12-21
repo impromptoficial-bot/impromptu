@@ -4,6 +4,7 @@ import type { Object3D } from 'three';
 import {
   ACESFilmicToneMapping,
   AmbientLight,
+  AnimationMixer,
   Box3,
   AdditiveBlending,
   BoxGeometry,
@@ -52,6 +53,7 @@ import {
   MARCAS,
   TRASTES,
   anchoEn,
+  centroTraste,
   cuerdaZ,
   posicionNota,
   trasteX,
@@ -95,6 +97,8 @@ const ALTURA_CAIDA = 0.32;
 const MAX_NOTAS = 96;
 /** Reflejo del estudio por omisión (cada modelo puede pedir otro). */
 const ENTORNO = 0.5;
+/** Momento de la animación "Open/Close" de la mano con los dedos en garra (para pisar). */
+const POSE_GARRA = 1.2;
 /** Segundos que dura la intro de cámara. */
 const INTRO = 3.2;
 /** Puntos a lo largo de la cinta de una técnica. */
@@ -156,6 +160,16 @@ export class Guitarra3D {
   private readonly texturasEtiqueta = new Map<string, CanvasTexture>();
   private camara: CamaraGuitarra = 'baja';
   private intro = true;
+  /** Mano translúcida que pisa (Whammy): se baja solo si se pide. */
+  private mano: Group | null = null;
+  private manoPedida = false;
+  private cargandoMano = false;
+  private fantasma: MeshStandardMaterial | null = null;
+  private base = '';
+  private manoX = 0.2;
+  /** Traste del índice (el más bajo que se pisa ahora o enseguida) y cuándo empezó la última nota. */
+  private manoTraste = 5;
+  private ultimoGolpe = -10;
   private foco = 0.25;
   private guias: { grupo: Group; anchos: Anchos } | null = null;
 
@@ -265,6 +279,8 @@ export class Guitarra3D {
    */
   async setModelo(id: ModeloGuitarra['id'] | null, base: string): Promise<void> {
     this.modeloId = id;
+    this.base = base;
+    if (this.manoPedida && !this.mano) void this.setMano(true);
     const info = MODELOS_GUITARRA.find((m) => m.id === id);
     let cargado: { obj: Object3D; anchos: Anchos } | null = null;
     if (info) {
@@ -383,6 +399,63 @@ export class Guitarra3D {
     this.intro = on;
   }
 
+  /**
+   * Mano translúcida (como Whammy, "la mano invisible si uno la pone"): la izquierda pisando,
+   * con los dedos en garra que entran por el borde de las agudas. Sigue el traste donde se toca y
+   * baja un poco con cada nota. Modelo "Rigged hand" de Elena FF (CC BY-SA 4.0), en la pose de
+   * su animación con los dedos cerrados en garra.
+   */
+  async setMano(on: boolean): Promise<void> {
+    this.manoPedida = on;
+    if (on && !this.mano && this.base && !this.cargandoMano) {
+      this.cargandoMano = true;
+      const gltf = await new GLTFLoader()
+        .loadAsync(`${this.base}mano/scene.gltf`)
+        .finally(() => (this.cargandoMano = false));
+      const escena = gltf.scene;
+      const clip = gltf.animations[0];
+      if (clip) {
+        const mixer = new AnimationMixer(escena);
+        mixer.clipAction(clip).play();
+        mixer.setTime(POSE_GARRA);
+      }
+      const fantasma = (this.fantasma = new MeshStandardMaterial({
+        color: 0x9fe8ff,
+        emissive: 0x2ee6ff,
+        emissiveIntensity: 0.25,
+        roughness: 0.5,
+        transparent: true,
+        opacity: 0.4,
+        depthWrite: false,
+        side: 2,
+      }));
+      escena.traverse((o) => {
+        const m = o as Mesh;
+        if (!m.isMesh) return;
+        m.material = fantasma;
+        m.frustumCulled = false;
+      });
+      const mano = new Group();
+      mano.add(escena);
+      mano.scale.setScalar(0.11);
+      mano.rotation.y = -Math.PI / 2;
+      this.mano = mano;
+      this.scene.add(mano);
+    }
+    if (this.mano) this.mano.visible = this.manoPedida;
+  }
+
+  private moverMano(t: number): void {
+    if (!this.mano?.visible) return;
+    // De frente la cámara está tan cerca que la mano tapa las notas: ahí se vuelve más tenue.
+    if (this.fantasma) this.fantasma.opacity = this.camara === 'baja' ? 0.4 : 0.16;
+    // El índice va en el traste más bajo que se pisa; el resto de los dedos cubre los siguientes.
+    const objetivo = centroTraste(Math.max(1, this.manoTraste)) + 0.048;
+    this.manoX += (objetivo - this.manoX) * 0.12;
+    const golpe = Math.max(0, 1 - (t - this.ultimoGolpe) / 0.12);
+    this.mano.position.set(this.manoX, -0.1 - golpe * 0.004, 0.06);
+  }
+
   resize(width: number, height: number): void {
     const w = Math.max(1, Math.floor(width));
     const h = Math.max(1, Math.floor(height));
@@ -397,6 +470,7 @@ export class Guitarra3D {
 
   render(t: number): void {
     this.actualizarNotas(t);
+    this.moverMano(t);
     this.colocarCamara(t);
     this.composer.render();
   }
@@ -638,6 +712,7 @@ export class Guitarra3D {
     // Con la cámara baja (lejos, como en Whammy) las notas se ven más grandes para que se lean.
     const esc = this.camara === 'baja' ? 1.5 : 1;
     let usadas = 0;
+    let pisados = Infinity;
     let suma = 0;
     let cuantas = 0;
     for (let i = Math.max(0, lo - 40); i < this.notas.length && usadas < MAX_NOTAS; i++) {
@@ -651,6 +726,10 @@ export class Guitarra3D {
       const color = new Color(COLOR_CUERDA[n.cuerda - 1] ?? '#ffffff');
       const falta = n.start - t;
       this.tecnica(v, n, t, color, esc);
+      if (n.traste > 0 && falta < 0.25 && n.end > t) {
+        pisados = Math.min(pisados, n.traste);
+        if (falta <= 0) this.ultimoGolpe = Math.max(this.ultimoGolpe, n.start);
+      }
       if (falta > 0) {
         // Cae hasta su traste: más cerca, más rápido no; constante y legible.
         const y = 0.006 + (falta / VENTANA) * ALTURA_CAIDA;
@@ -731,6 +810,7 @@ export class Guitarra3D {
       const amplitud = 0.0018 + 0.0035 * Math.exp(-pasado * 4);
       this.vibrar(i + 1, suena.x, amplitud, t);
     });
+    if (Number.isFinite(pisados)) this.manoTraste = pisados;
     // La cámara sigue la zona del mástil donde se está tocando.
     if (cuantas > 0) this.foco += (suma / cuantas - this.foco) * 0.04;
   }

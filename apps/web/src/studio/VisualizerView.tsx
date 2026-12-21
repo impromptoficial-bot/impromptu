@@ -103,6 +103,9 @@ export function VisualizerView({
   useEffect(() => g3d?.setCamara(settings.show.camara3d ?? 'baja'), [g3d, settings.show.camara3d]);
   useEffect(() => g3d?.setIntro(settings.show.intro3d !== false), [g3d, settings.show.intro3d]);
   useEffect(() => {
+    void g3d?.setMano(settings.show.mano3d === true);
+  }, [g3d, settings.show.mano3d]);
+  useEffect(() => {
     const m = settings.show.modelo3d ?? 'renend';
     void g3d?.setModelo(m === 'provisional' ? null : m, `${import.meta.env.BASE_URL}modelos3d/`);
   }, [g3d, settings.show.modelo3d]);

@@ -1,17 +1,17 @@
 # Graph Report - impromptu  (2026-12-20)
 
 ## Corpus Check
-- 367 files · ~237,880 words
+- 367 files · ~238,462 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 249 file(s) not represented in the graph (top: .flac 175, .css 38, .xml 8)
 
 ## Summary
-- 3511 nodes · 8445 edges · 198 communities (138 shown, 60 thin omitted)
+- 3513 nodes · 8451 edges · 213 communities (148 shown, 65 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 178 edges (avg confidence: 0.88)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `df707e0f`
+- Built from commit: `05149e54`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -36,7 +36,7 @@
 - render/package.json
 - transcribe/src/index.ts
 - Visualizer
-- audio.ts
+- Celular.tsx
 - VERIFICACIONES — antes de decir "listo"
 - pages.yml
 - web/tsconfig.json
@@ -65,9 +65,9 @@
 - render/README.md
 - desktop/README.md
 - GrabarPantalla.kt
-- Celular.tsx
+- Estudio.tsx
 - export/src/export.ts
-- align.ts
+- visualizer.ts
 - SettingsPanel.tsx
 - transcribe/package.json
 - transcribe/README.md
@@ -89,14 +89,14 @@
 - EstiloNota.kt
 - Flujos principales
 - notation/src/index.ts
-- scene.test.ts
+- NoteEvent
 - main.cts
 - MainActivity.kt
 - Nota
 - Icono
 - compilerOptions
 - Estado
-- .setTake
+- ExportDialog.tsx
 - Secuencia
 - DECISIONES (ADRs)
 - Transkun.kt
@@ -117,7 +117,7 @@
 - store.ts
 - Etapa
 - Instrument
-- Sintes
+- .aMono
 - export/package.json
 - actualizar.cts
 - LiveSession
@@ -128,11 +128,11 @@
 - transkun/worker.ts
 - MuestrasTest.kt
 - musicxml.ts
-- Videos.kt
-- Components.kt
-- PiezaPantalla.kt
+- model.ts
+- CuentaPanel.kt
+- Impromptu
 - nube.ts
-- editor.ts
+- fingering.ts
 - Conversiones
 - demos-midi.mjs
 - main.ts
@@ -141,33 +141,41 @@
 - hornear.py
 - CopiarModelos
 - piano.mjs
-- src/worker.ts
+- PiezaPantalla.kt
 - bateria.ts
 - transcribeStore.ts
 - @playwright/test
 - web/vite.config.ts
 - Nube
 - Transkun.kt
-- liveMic.ts
-- AvanceSuave
-- HeroVisualizer.tsx
+- InstrumentosTest.kt
+- Take
+- Etapa
 - web/package.json
 - Error: Impromptu se cierra en la cola de conversiones (índice -1)
 - AvanceSuave
 - .normalizar
 - Sampler
-- HojaVideo.kt
+- transkun/transcribe.ts
 - DetectorBateria
 - escena.ts
-- CuentaPanel.tsx
+- plan.ts
+- LivePanel.tsx
 - Sintes
 - Nube.kt
 - MicrofonoPantalla.kt
+- scripts
 - ref_node_fs
+- score.ts
+- main.ts
 - muestras.mjs
 - .asignar
+- beatGrid
+- asignarTrastes
+- C3
 - ServicioTrabajos.kt
-- assertequals
+- Origen
+- Sintes
 - Separador.kt
 - @impromptu/core@workspace:*
 - @impromptu/export@workspace:*
@@ -180,11 +188,18 @@
 - LEEME.md
 - Exportador.kt
 - ExportarPantalla.kt
+- notation/src/tempo.ts
 - edit.ts
 - .transcribeComoPython
-- keyboard.ts
+- midi/src/export.ts
 - guitarras3d/LEEME.md
-- Muestras.kt
+- key.ts
+- HojaVideo.kt
+- .marcar
+- SeparadorTest
+- Puente
+- LiveListener
+- object@L218
 
 ## God Nodes (most connected - your core abstractions)
 1. `Visualizer` - 66 edges
@@ -201,27 +216,27 @@
 ## Surprising Connections (you probably didn't know these)
 - `2026-12-20 · Cuenta y nube (Supabase) y piano "estudio" (pedido 69)` --references--> `NubeTest`  [INFERRED]
   docs/BITACORA.md → apps/mobile/app/src/test/java/com/mamutherd/impromptu/NubeTest.kt
-- `2026-12-20 · Compilar 0.2.0 y comprobar que no se pierdan las grabaciones del celular` --references--> `PiezasViejasTest`  [INFERRED]
-  docs/BITACORA.md → apps/mobile/app/src/test/java/com/mamutherd/impromptu/PiezasViejasTest.kt
 - `ADR-009 · Piano propio con Web Audio en lugar de `@tonejs/piano`` --references--> `Piano`  [INFERRED]
   docs/DECISIONES.md → packages/audio/src/piano.ts
 - `2026-12-20 · La guitarra 3D por fin funciona: notas cayendo, cuerdas que vibran y la Negra sin deslumbrar` --references--> `asignarTrastes()`  [INFERRED]
   docs/BITACORA.md → packages/core/src/guitar.ts
 - `2026-11-17 · Fase 5 · Audio a notas` --references--> `transcribe()`  [INFERRED]
   docs/BITACORA.md → packages/transcribe/src/transcribe.ts
+- `2026-12-20 · Release v0.2.0 en GitHub, actualizador, piano solo cuando se usa y cámara de guitarra tipo Whammy` --references--> `ActualizadorTest`  [INFERRED]
+  docs/BITACORA.md → apps/mobile/app/src/test/java/com/mamutherd/impromptu/ActualizadorTest.kt
 
 ## Import Cycles
 - None detected.
 
-## Communities (198 total, 60 thin omitted)
+## Communities (213 total, 65 thin omitted)
 
 ### Community 0 - "ui/src/index.ts"
 Cohesion: 0.08
 Nodes (23): COLORES, Componentes(), Formato, FORMATOS, Muestra(), Pestana, PESTANAS, Seccion() (+15 more)
 
 ### Community 1 - "separar/worker.ts"
-Cohesion: 0.17
-Nodes (22): PARTE_DE, SepararEtapa, BINS, cuadrosDe(), espectroCuadro(), F, Fft, HOP (+14 more)
+Cohesion: 0.22
+Nodes (18): BINS, cuadrosDe(), espectroCuadro(), F, Fft, HOP, mascara(), N_FFT (+10 more)
 
 ### Community 2 - "dependencies"
 Cohesion: 0.14
@@ -229,7 +244,7 @@ Nodes (14): dependencies, @impromptu/media@workspace:*, @impromptu/midi@workspac
 
 ### Community 3 - "package.json"
 Cohesion: 0.07
-Nodes (37): description, devDependencies, eslint@catalog:, @eslint/js@catalog:, eslint-plugin-react-hooks@catalog:, globals@catalog:, prettier@catalog:, turbo@catalog: (+29 more)
+Nodes (38): description, devDependencies, eslint@catalog:, @eslint/js@catalog:, eslint-plugin-react-hooks@catalog:, globals@catalog:, @playwright/test@catalog:, prettier@catalog: (+30 more)
 
 ### Community 4 - "ui/package.json"
 Cohesion: 0.10
@@ -272,8 +287,8 @@ Cohesion: 0.13
 Nodes (17): dependencies, @impromptu/core@workspace:*, description, devDependencies, typescript@catalog:, vitest@catalog:, exports, @impromptu/core (+9 more)
 
 ### Community 14 - "ScoreTab.tsx"
-Cohesion: 0.07
-Nodes (43): ASPECTS, ESCUCHAR, NOMBRE_HOJA, ScoreTab, SPEEDS, tabsPara(), download(), Meter (+35 more)
+Cohesion: 0.18
+Nodes (16): download(), Meter, METERS, ScoreTab(), SOURCE_TEXT, VISTAS_TAB, midiFileName(), actualizarTrabajo() (+8 more)
 
 ### Community 15 - "media/package.json"
 Cohesion: 0.13
@@ -288,16 +303,16 @@ Cohesion: 0.10
 Nodes (23): dependencies, @impromptu/core@workspace:*, pixi.js@catalog:, three@0.187.0, description, devDependencies, @types/three@0.187.0, typescript@catalog: (+15 more)
 
 ### Community 18 - "transcribe/src/index.ts"
-Cohesion: 0.15
-Nodes (22): RawNote, DEFAULT_PARAMS, dropWorker(), getWorker(), isTranscriberReady(), MODEL_RATE, PARAMS_CUERDAS, peakLevel() (+14 more)
+Cohesion: 0.11
+Nodes (29): NotesOptions, RawNote, PARTE_DE, SepararEtapa, separarInstrumento(), SepararMessage, SepararRequest, DEFAULT_PARAMS (+21 more)
 
 ### Community 19 - "Visualizer"
-Cohesion: 0.10
-Nodes (9): Rasgueo, hexToNumber(), azar(), hashId(), lighten(), luminance(), makeCristalTexture(), makeRoundedNoteTexture() (+1 more)
-
-### Community 20 - "audio.ts"
 Cohesion: 0.09
-Nodes (27): AudioStatus, NOMBRE_BANCO, PIANO_ESTUDIO_URL, AudioSection(), fmt(), openOwnAudio(), QUALITY_TEXT, click() (+19 more)
+Nodes (10): Rasgueo, VisualSettings, hexToNumber(), azar(), hashId(), lighten(), luminance(), makeCristalTexture() (+2 more)
+
+### Community 20 - "Celular.tsx"
+Cohesion: 0.09
+Nodes (38): onMenuAction(), lockOrientation(), Girar(), Grabando(), Inicio(), Miniatura(), Mode, MODES (+30 more)
 
 ### Community 21 - "VERIFICACIONES — antes de decir "listo""
 Cohesion: 0.22
@@ -336,16 +351,16 @@ Cohesion: 0.40
 Nodes (4): AGENTS.md — Impromptu, Antes de tocar código, Reglas, Roles sugeridos para subagentes
 
 ### Community 30 - "Teclado.kt"
-Cohesion: 0.10
-Nodes (11): Pedal, TipoPedal, Sostenuto, Sustain, UnaCorda, Formato, Leido, Smf (+3 more)
+Cohesion: 0.11
+Nodes (9): TipoPedal, Sostenuto, Sustain, UnaCorda, Formato, Leido, Grabacion, guardarEdicion() (+1 more)
 
 ### Community 31 - "vercel.json"
 Cohesion: 0.25
 Nodes (7): buildCommand, framework, headers, installCommand, outputDirectory, rewrites, $schema
 
 ### Community 32 - "import.ts"
-Cohesion: 0.07
-Nodes (32): ADR-011 · Líneas de compás y pulso en el visualizador, sortPedals(), beatAt(), beatGrid(), tempoAt(), Seconds, TempoPoint, exportMidi() (+24 more)
+Cohesion: 0.11
+Nodes (19): IdFactory, sortPedals(), importMidi(), ImportOptions, instrumentoDePista(), MAJOR_KEYS, meterAndKey(), MINOR_KEYS (+11 more)
 
 ### Community 33 - "audio/tsconfig.json"
 Cohesion: 0.33
@@ -380,52 +395,52 @@ Cohesion: 0.13
 Nodes (17): fallDur(), FALLING_NOTES, iconKeyX(), KEY_STYLES, keyUnderLetter(), LETTER_STYLES, LETTERS, LogoIntroProps (+9 more)
 
 ### Community 48 - "GrabarPantalla.kt"
-Cohesion: 0.08
-Nodes (10): GrabarPantalla(), HojaEnVivo(), object@L218, WebViewClient, BarraVideo(), compartirArchivo(), compartirTexto(), PartituraPantalla() (+2 more)
+Cohesion: 0.07
+Nodes (15): GrabarPantalla(), HojaEnVivo(), WebViewClient, BarraVideo(), compartirArchivo(), compartirTexto(), PartituraPantalla(), WebViewClient (+7 more)
 
-### Community 54 - "Celular.tsx"
-Cohesion: 0.09
-Nodes (48): onMenuAction(), lockOrientation(), Ajustes(), Celular(), Girar(), Grabando(), Inicio(), Miniatura() (+40 more)
+### Community 54 - "Estudio.tsx"
+Cohesion: 0.15
+Nodes (25): ASPECTS, ESCUCHAR, Estudio(), NOMBRE_HOJA, ScoreTab, SPEEDS, tabsPara(), EditBar() (+17 more)
 
 ### Community 55 - "export/src/export.ts"
-Cohesion: 0.20
-Nodes (28): Take, chooseFormat(), DecodedFrame, ExportError, ExportFailure, ExportOptions, ExportProgress, ExportResult (+20 more)
+Cohesion: 0.21
+Nodes (27): chooseFormat(), DecodedFrame, ExportError, ExportFailure, ExportOptions, ExportProgress, ExportResult, exportVideo() (+19 more)
 
-### Community 56 - "align.ts"
-Cohesion: 0.16
-Nodes (20): BUG-001 · El audio propio y el video se sincronizaban con el desfase al revés, align(), alignAudioToNotes(), Alignment, alignNear(), audioChroma(), audioOnsets(), CHROMA_HOP (+12 more)
+### Community 56 - "visualizer.ts"
+Cohesion: 0.14
+Nodes (18): 2026-11-17 · Fase 7 · Tutoriales y práctica, SIMBOLO_TECNICA, frameLayout(), COLOR_BAQUETA, installLabelFont(), labelFor(), makeBeamTexture(), makeEstelaTexture() (+10 more)
 
 ### Community 57 - "SettingsPanel.tsx"
-Cohesion: 0.06
-Nodes (35): BackgroundChoice, BACKGROUNDS, TO_BACKGROUND, useAudio, conInstrumento(), DATOS, ElegirInstrumento(), instrumentoDeTexto() (+27 more)
+Cohesion: 0.08
+Nodes (26): Ajustes(), useAudio, AFINACIONES_UI, BACKGROUNDS, BRILLO_DE, CalidadDelPiano(), CALIDADES, CAMARAS_3D (+18 more)
 
 ### Community 60 - "transcribe/package.json"
-Cohesion: 0.09
-Nodes (27): dependencies, @impromptu/core@workspace:*, onnxruntime-web@1.31.1, @spotify/basic-pitch@1.0.1, @tensorflow/tfjs@3.21.0, description, devDependencies, @impromptu/audio@workspace:* (+19 more)
+Cohesion: 0.08
+Nodes (32): dependencies, @impromptu/core@workspace:*, onnxruntime-web@1.31.1, @spotify/basic-pitch@1.0.1, @tensorflow/tfjs@3.21.0, description, devDependencies, @impromptu/audio@workspace:* (+24 more)
 
 ### Community 62 - "NoteEvent"
-Cohesion: 0.07
-Nodes (36): 2026-11-16 · Fase 0 · Cimientos, ADR-003 · Modelo de datos con mano, dedo, pedal e instrumento desde el inicio, Strikeable, KEYBOARD_61, NoteInput, ADR-0003, WithCrypto, MediaRef (+28 more)
+Cohesion: 0.15
+Nodes (17): ADR-003 · Modelo de datos con mano, dedo, pedal e instrumento desde el inicio, KEYBOARD_61, NoteInput, ADR-0003, WithCrypto, Instrument, NoteEvent, Track (+9 more)
 
 ### Community 63 - "Teclado.kt"
 Cohesion: 0.14
 Nodes (5): Control, EventoMidi, Off, On, Teclado
 
 ### Community 64 - "studio/live.ts"
-Cohesion: 0.14
-Nodes (17): IdFactory, KeyboardRange, ImportOptions, applyCurve(), LiveEvent, normalizeMessage(), DeviceProfile, GENERIC_PROFILE (+9 more)
+Cohesion: 0.19
+Nodes (14): KeyboardRange, applyCurve(), LiveEvent, normalizeMessage(), DeviceProfile, GENERIC_PROFILE, profileFor(), PROFILES (+6 more)
 
 ### Community 65 - "keyboard-layout.ts"
-Cohesion: 0.15
-Nodes (19): ADR-0006, calibratedKeyboard(), calibratedKeyLine(), coverRect(), VideoRect, BLACK, BLACK_OFFSET, BLACK_WIDTH (+11 more)
+Cohesion: 0.14
+Nodes (20): ADR-0006, calibratedKeyboard(), calibratedKeyLine(), coverRect(), VideoRect, BLACK, BLACK_OFFSET, BLACK_WIDTH (+12 more)
 
 ### Community 66 - "core/package.json"
 Cohesion: 0.15
 Nodes (14): description, devDependencies, typescript@catalog:, vitest@catalog:, exports, typescript, vitest, name (+6 more)
 
 ### Community 67 - "desktop/package.json"
-Cohesion: 0.10
-Nodes (21): description, devDependencies, electron@44.10.1, electron-builder@26.18.1, @types/node@catalog:, typescript@catalog:, @types/node, typescript (+13 more)
+Cohesion: 0.14
+Nodes (15): description, devDependencies, electron@44.10.1, electron-builder@26.18.1, @types/node@catalog:, typescript@catalog:, @types/node, typescript (+7 more)
 
 ### Community 68 - "build"
 Cohesion: 0.12
@@ -436,8 +451,8 @@ Cohesion: 0.11
 Nodes (21): dependencies, @impromptu/core@workspace:*, description, devDependencies, @impromptu/midi@workspace:*, @types/node@catalog:, typescript@catalog:, vitest@catalog: (+13 more)
 
 ### Community 70 - "Paquetes.kt"
-Cohesion: 0.07
-Nodes (8): Decodificar, Floats, Pcm, Avance, Ia, Modelo, Paquetes, Sonido
+Cohesion: 0.12
+Nodes (5): Avance, Ia, Modelo, Paquetes, Sonido
 
 ### Community 71 - "mobile/package.json"
 Cohesion: 0.10
@@ -464,20 +479,20 @@ Cohesion: 0.33
 Nodes (6): scripts, build, dev, preview, test, typecheck
 
 ### Community 77 - "EstiloNota.kt"
-Cohesion: 0.12
-Nodes (16): aclarar(), conAlfa(), EstiloNota, Bloque, Chispa, Claro, Diamante, Gema (+8 more)
+Cohesion: 0.24
+Nodes (6): aclarar(), conAlfa(), frac(), oscurecer(), Paleta, PintorNotas
 
 ### Community 79 - "Flujos principales"
 Cohesion: 0.40
 Nodes (5): En vivo y OBS, Exportar video, Flujos principales, Grabar en vivo, Transcripción (fase 5)
 
 ### Community 80 - "notation/src/index.ts"
-Cohesion: 0.09
-Nodes (39): 2026-11-18 (tarde) · Pedidos de Jacobo tras probar la app, Seleccion, partitura(), correlation(), estimateKey(), FLAT_ALTER, FLAT_NAMES, Key (+31 more)
+Cohesion: 0.14
+Nodes (16): BarraEdicion, Edicion, editar(), estilosEditor(), FIGURAS, hacerSeleccionable(), largoCompas(), nombreNota() (+8 more)
 
-### Community 81 - "scene.test.ts"
-Cohesion: 0.08
-Nodes (38): 2026-11-17 · Fase 7 · Tutoriales y práctica, BLACK_LENGTH, KeyboardLayout, BASE_LOOKAHEAD, Direction, forEachNoteIn(), FrameLayout, frameLayout() (+30 more)
+### Community 81 - "NoteEvent"
+Cohesion: 0.11
+Nodes (22): BLACK_LENGTH, KeyboardLayout, BASE_LOOKAHEAD, Direction, forEachNoteIn(), FrameLayout, indexNotes(), isSounding() (+14 more)
 
 ### Community 82 - "main.cts"
 Cohesion: 0.25
@@ -499,17 +514,17 @@ Nodes (8): compilerOptions, module, moduleResolution, types, verbatimModuleSynta
 Cohesion: 0.24
 Nodes (7): Bajando, Estado, Fallo, Instalacion, Lista, PreparandoIa, Quieta
 
-### Community 88 - ".setTake"
-Cohesion: 0.24
-Nodes (5): Beat, rasgueos(), nota(), pulsos, indexNotes()
+### Community 88 - "ExportDialog.tsx"
+Cohesion: 0.10
+Nodes (27): AudioSection(), fmt(), openOwnAudio(), QUALITY_TEXT, ASPECTS, ExportDialog(), PHASES, RATES (+19 more)
 
 ### Community 89 - "Secuencia"
 Cohesion: 0.13
 Nodes (3): E, Motor, Secuencia
 
 ### Community 90 - "DECISIONES (ADRs)"
-Cohesion: 0.07
-Nodes (22): rebuild(), ADR-001 · Web primero, una sola base de código, ADR-002 · Todo se procesa en el equipo del usuario, ADR-004 · Exportación por render offline determinista, ADR-005 · PixiJS para el visualizador, ADR-006 · Identidad C3 · Consola ámbar, ADR-007 · Licencias no comerciales fuera del núcleo, ADR-008 · Tres productos: web, PC y celular instalable, sin conexión (+14 more)
+Cohesion: 0.10
+Nodes (19): ADR-001 · Web primero, una sola base de código, ADR-002 · Todo se procesa en el equipo del usuario, ADR-004 · Exportación por render offline determinista, ADR-005 · PixiJS para el visualizador, ADR-006 · Identidad C3 · Consola ámbar, ADR-007 · Licencias no comerciales fuera del núcleo, ADR-008 · Tres productos: web, PC y celular instalable, sin conexión, ADR-009 · Piano propio con Web Audio en lugar de `@tonejs/piano` (+11 more)
 
 ### Community 91 - "Transkun.kt"
 Cohesion: 0.14
@@ -520,20 +535,20 @@ Cohesion: 0.29
 Nodes (6): compilerOptions, noEmit, outDir, rootDir, extends, ./tsconfig.json
 
 ### Community 93 - "piano.ts"
-Cohesion: 0.13
-Nodes (15): AudioState, note(), Piano, allSampleNames(), CalidadPiano, CAPAS_POR_CALIDAD, DEFAULT_LAYERS, DEFAULT_SAMPLE_BASE (+7 more)
+Cohesion: 0.10
+Nodes (21): AudioState, cadenaMaestra(), VOLUMEN_EXTRA, ActiveVoice, LoadProgress, MAX_VOICES, PANEL_SUSTAIN_MAX, Piano (+13 more)
 
 ### Community 94 - "transcribe/tsconfig.json"
 Cohesion: 0.29
 Nodes (6): compilerOptions, lib, types, extends, include, ../../tsconfig.base.json
 
 ### Community 95 - "createNoteEvent"
-Cohesion: 0.11
-Nodes (32): aTake(), CHORDS, createDemoBateria(), createDemoGuitarra(), createDemoPiece(), MELODY, piece(), tomaDeGolpes() (+24 more)
+Cohesion: 0.12
+Nodes (25): aTake(), CHORDS, createDemoBateria(), createDemoGuitarra(), createDemoPiece(), MELODY, piece(), tomaDeGolpes() (+17 more)
 
 ### Community 97 - "Renderizador"
-Cohesion: 0.25
-Nodes (3): esNegra(), Opciones, Renderizador
+Cohesion: 0.22
+Nodes (4): esNegra(), Pedal, Opciones, Renderizador
 
 ### Community 98 - "notation/tsconfig.json"
 Cohesion: 0.29
@@ -544,16 +559,16 @@ Cohesion: 0.18
 Nodes (7): electron, require, desktopEnv, inherited, installer, r, require
 
 ### Community 100 - "ColaPanel.kt"
-Cohesion: 0.15
-Nodes (7): ColaConversiones(), FilaEsperando(), FilaTrabajando(), relojDeCuadros(), Avance(), AvanceExportacion(), Tecla()
+Cohesion: 0.16
+Nodes (4): ColaConversiones(), FilaEsperando(), FilaTrabajando(), relojDeCuadros()
 
 ### Community 101 - "estilos-nota.ts"
 Cohesion: 0.12
 Nodes (18): aclarar(), Ctx, DELGADEZ, dibujar(), esEstiloNuevo(), EstiloNuevo, ESTILOS_NUEVOS, fract() (+10 more)
 
 ### Community 102 - "InicioPantalla.kt"
-Cohesion: 0.10
-Nodes (14): BotonIcono(), Confirmar(), Encabezado(), Panel(), PedirTexto(), Accion(), AvisoActualizacion(), EstadoTeclado() (+6 more)
+Cohesion: 0.09
+Nodes (12): VideoGuardado, Videos, BotonIcono(), Accion(), AvisoActualizacion(), EstadoTeclado(), FilaPieza(), FilaVideo() (+4 more)
 
 ### Community 103 - "web/vite.config.ts"
 Cohesion: 0.14
@@ -561,19 +576,27 @@ Nodes (6): brandDir, CARPETAS_SONIDO, isolation, sonidosDir, TIPOS, brand
 
 ### Community 105 - "AudioEngine"
 Cohesion: 0.14
-Nodes (4): AudioEngine, lowerBound(), avisarDescarga(), terminarDescarga()
+Nodes (5): AudioEngine, lowerBound(), avisarDescarga(), terminarDescarga(), Voice
+
+### Community 106 - "LivePlayer"
+Cohesion: 0.25
+Nodes (3): 2026-11-16 · Fase 2 · Teclado en vivo, pedales y modo en vivo, LivePlayer, LiveVoiceHandle
 
 ### Community 107 - "store.ts"
-Cohesion: 0.08
-Nodes (39): CalibrateDialog(), NAMES, noteName(), PitchField(), Step, STEPS, CameraState, chunks (+31 more)
+Cohesion: 0.06
+Nodes (56): BackgroundChoice, BACKGROUNDS, TO_BACKGROUND, AudioStatus, engine, NOMBRE_BANCO, PIANO_ESTUDIO_URL, CalibrateDialog() (+48 more)
 
 ### Community 108 - "Etapa"
-Cohesion: 0.08
-Nodes (21): Etapa, Armando, Descargando, Escuchando, Esperando, Leyendo, Preparando, Separando (+13 more)
+Cohesion: 0.09
+Nodes (31): sonidos(), BUG-001 · El audio propio y el video se sincronizaban con el desfase al revés, BUG-002 · Celular: al cancelar la conversión de una grabación, la app se queda "grabando" y se traba, BUG-003 · Celular: no hay un botón claro para volver, y el "atrás" de Android cierra la app, BUG-004 · Celular: la app se cierra al convertir una grabación, BUG-005 · Celular: el video exportado sale con el audio corrido (~2 s), BUG-006 · La tablatura del bajo salía con 6 líneas y las notas en cuerdas equivocadas, BUG-007 · En la web, la batería grabada nunca se escuchaba (sonaba la sintetizada) (+23 more)
 
 ### Community 109 - "Instrument"
-Cohesion: 0.13
-Nodes (18): HIHAT_ABIERTO, PiezaBateria, piezaDeNota(), PIEZAS_BATERIA, POR_NOTA, Baqueta, baquetas(), PIES (+10 more)
+Cohesion: 0.14
+Nodes (17): HIHAT_ABIERTO, PiezaBateria, piezaDeNota(), PIEZAS_BATERIA, POR_NOTA, Baqueta, baquetas(), PIES (+9 more)
+
+### Community 110 - ".aMono"
+Cohesion: 0.19
+Nodes (3): Decodificar, Floats, Pcm
 
 ### Community 111 - "export/package.json"
 Cohesion: 0.11
@@ -584,8 +607,8 @@ Cohesion: 0.33
 Nodes (7): actualizarAlAbrir(), Asset, bajar(), buscarActualizacion(), esMasNueva(), Release, ultimoRelease()
 
 ### Community 113 - "LiveSession"
-Cohesion: 0.14
-Nodes (5): startCameraRecording(), stopCameraRecording(), liveNow(), LiveSession, Clicker
+Cohesion: 0.11
+Nodes (6): conInstrumento(), liveNow(), LiveSession, conTecnicas(), Recorder, toMicro()
 
 ### Community 114 - "Pieza"
 Cohesion: 0.12
@@ -593,63 +616,59 @@ Nodes (10): Origen, Audio, Microfono, Midi, Teclado, Pieza, Borrada, Cambio (+2 
 
 ### Community 115 - "Plantilla"
 Cohesion: 0.05
-Nodes (25): Actualizador, esMasNueva(), Version, ActualizadorTest, Transport, 2026-11-16 · Fase 1 · Visualizador desde un MIDI, 2026-11-16 · Planeación, 2026-11-17 · Fase 3 · Cámara, plantillas, exportar y publicar (v0.1) (+17 more)
+Nodes (24): Actualizador, esMasNueva(), Version, ActualizadorTest, Transport, 2026-11-16 · Fase 1 · Visualizador desde un MIDI, 2026-11-16 · Planeación, 2026-11-17 · Fase 3 · Cámara, plantillas, exportar y publicar (v0.1) (+16 more)
 
 ### Community 116 - "Landing.tsx"
-Cohesion: 0.07
-Nodes (39): MAMUT_HERD, MamutHerdSello(), PROPORCION, abrirPantalla(), connectDesktopMenu(), DesktopBridge, isDesktop(), MenuAction (+31 more)
+Cohesion: 0.06
+Nodes (42): MAMUT_HERD, MamutHerdSello(), PROPORCION, abrirPantalla(), connectDesktopMenu(), DesktopBridge, isDesktop(), MenuAction (+34 more)
 
 ### Community 117 - "colores.ts"
 Cohesion: 0.13
-Nodes (20): ColorField(), PARTES, Props, aHex(), AjustesColor, ARCOIRIS_12, colorSegunModo(), deGrupo() (+12 more)
+Nodes (21): ColorField(), PARTES, Props, Lo que dijo Jacobo al probar la app nativa (2026-11-18), aHex(), AjustesColor, ARCOIRIS_12, colorSegunModo() (+13 more)
 
 ### Community 118 - "transkun/worker.ts"
-Cohesion: 0.15
-Nodes (24): continuousBernoulliMean(), finishEvents(), Interval, mergeSegment(), segmentNotes(), TkNote, viterbiBackward(), fft() (+16 more)
+Cohesion: 0.20
+Nodes (19): continuousBernoulliMean(), finishEvents(), Interval, mergeSegment(), segmentNotes(), TkNote, viterbiBackward(), fft() (+11 more)
 
 ### Community 119 - "MuestrasTest.kt"
-Cohesion: 0.26
-Nodes (6): Capa, Manifiesto, Muestras, Zona, MuestrasTest, 2026-11-19 · Pedido 25: sonidos grabados de guitarra, bajo y batería
+Cohesion: 0.17
+Nodes (7): BancoGrabado, Capa, Manifiesto, Muestras, Zona, MuestrasTest, 2026-11-19 · Pedido 25: sonidos grabados de guitarra, bajo y batería
 
 ### Community 120 - "musicxml.ts"
-Cohesion: 0.28
-Nodes (14): spell(), ALTERADAS, bateriaXml(), documento(), esc(), Escritura, guitarraXml(), metronomo() (+6 more)
+Cohesion: 0.25
+Nodes (15): spell(), ALTERADAS, bateriaXml(), documento(), esc(), Escritura, guitarraXml(), metronomo() (+7 more)
 
-### Community 122 - "Components.kt"
-Cohesion: 0.12
-Nodes (7): Chip(), Interruptor(), Lcd(), Logo(), PuntoRec(), C3, Tipos
-
-### Community 123 - "PiezaPantalla.kt"
+### Community 121 - "model.ts"
 Cohesion: 0.11
-Nodes (7): formatoTiempo(), Impromptu, BarraTiempo(), ColorConNumeros(), Lienzo(), PanelDiseno(), PiezaPantalla()
+Nodes (21): PiezaWeb, 2026-11-16 · Fase 0 · Cimientos, 2026-12-20 (noche) · Las técnicas de guitarra se ven en 3D, Strikeable, MediaRef, PedalEvent, PedalKind, Tecnica (+13 more)
 
 ### Community 124 - "nube.ts"
-Cohesion: 0.08
-Nodes (55): conMediosLocales(), entrarConCodigo(), fechaDe(), fila(), guardarSincronizadas(), iniciarCuenta(), leerSincronizadas(), marcarBorrada() (+47 more)
+Cohesion: 0.10
+Nodes (41): cargarNube(), CuentaPanel(), Cuenta, useCuenta, conMediosLocales(), entrarConCodigo(), fechaDe(), fila() (+33 more)
 
-### Community 125 - "editor.ts"
-Cohesion: 0.09
-Nodes (23): Afinacion, AFINACIONES, agrupar(), asignarTrastes(), Forma, formas(), manosPara(), Posicion (+15 more)
+### Community 125 - "fingering.ts"
+Cohesion: 0.07
+Nodes (35): PracticeState, rebuild(), StudioState, ADR-0012, ADR-017 · Tutorial: modo espera, mano que se practica y pedal grande, Finger, Hand, chordOptions() (+27 more)
 
 ### Community 126 - "Conversiones"
-Cohesion: 0.15
-Nodes (3): Conversiones, Terminada, TrabajoConversion
+Cohesion: 0.14
+Nodes (4): AvanceSuave, Conversiones, Terminada, TrabajoConversion
 
 ### Community 127 - "demos-midi.mjs"
 Cohesion: 0.17
 Nodes (12): acordes, bajo, funk, guitarra, guitarraMelodia, melodia, midi(), piezas (+4 more)
 
 ### Community 128 - "main.ts"
-Cohesion: 0.08
-Nodes (25): aplicar(), baseMs, compasActual, cuadro(), dibujar(), elegir(), enVivo(), futuro (+17 more)
+Cohesion: 0.12
+Nodes (11): cuadro(), paraVideo(), aRedondas(), CursorOsmd, FinesDeRenglon, leerRecorrido(), LineaDeLectura, posicionEn() (+3 more)
 
 ### Community 129 - "PiezasViejasTest.kt"
-Cohesion: 0.20
-Nodes (5): leerPiezas(), PiezasViejasTest, SeparadorTest, 2026-11-19 (tarde) · Todo al celular, video en segundo plano, separar instrumentos y compilados, Lo que dijo Jacobo al probar la app nativa (2026-11-18)
+Cohesion: 0.40
+Nodes (3): leerPiezas(), PiezasViejasTest, 2026-12-20 · Compilar 0.2.0 y comprobar que no se pierdan las grabaciones del celular
 
 ### Community 130 - "audio/src/index.ts"
-Cohesion: 0.10
-Nodes (32): cadenaMaestra(), VOLUMEN_EXTRA, archivosDe(), Banco, bancoDe(), CapaBateria, golpeBateria(), Manifiesto (+24 more)
+Cohesion: 0.14
+Nodes (23): archivosDe(), Banco, bancoDe(), CapaBateria, golpeBateria(), Manifiesto, zonas, ZonaCuerda (+15 more)
 
 ### Community 132 - "CopiarModelos"
 Cohesion: 0.10
@@ -659,21 +678,17 @@ Nodes (7): CopiarModelos, compilerOptions, lib, types, extends, include, ../../t
 Cohesion: 0.18
 Nodes (8): CAPAS, cola, convertir(), ejecutar, NOMBRES, paralelos, TECLAS, trabajos
 
-### Community 134 - "src/worker.ts"
-Cohesion: 0.43
-Nodes (5): post(), prepare(), run(), WorkerMessage, WorkerRequest
+### Community 134 - "PiezaPantalla.kt"
+Cohesion: 0.14
+Nodes (7): formatoTiempo(), Smf, BarraTiempo(), ColorConNumeros(), Lienzo(), PanelDiseno(), PiezaPantalla()
 
 ### Community 135 - "bateria.ts"
 Cohesion: 0.39
 Nodes (7): Bandas, bandas(), caida(), detectarBateria(), fft(), Golpe, golpesEnBanda()
 
 ### Community 136 - "transcribeStore.ts"
-Cohesion: 0.11
-Nodes (19): avances, Conversion, mb(), Model, nextAudioName(), NOMBRE_INSTRUMENTO, pendientes, PIANO_MODEL_URL (+11 more)
-
-### Community 137 - "@playwright/test"
-Cohesion: 0.09
-Nodes (3): @playwright/test@catalog:, @playwright/test, Escucha
+Cohesion: 0.13
+Nodes (15): avances, Conversion, mb(), Model, nextAudioName(), NOMBRE_INSTRUMENTO, pendientes, PIANO_MODEL_URL (+7 more)
 
 ### Community 139 - "web/vite.config.ts"
 Cohesion: 0.12
@@ -683,9 +698,13 @@ Nodes (17): devDependencies, @types/node@catalog:, @types/react@catalog:, @types
 Cohesion: 0.23
 Nodes (5): Estado, Codigo, Dentro, Fuera, Nube
 
-### Community 152 - "HeroVisualizer.tsx"
-Cohesion: 0.22
-Nodes (5): Vista, VISTAS, VisualSettings, getTheme(), DEFAULT_SETTINGS
+### Community 149 - "Take"
+Cohesion: 0.13
+Nodes (16): Vista, VISTAS, DEMO_PIECES, demoPieces, describeWarning(), LOCAL_PIECES, localPieces, OpenedTake (+8 more)
+
+### Community 152 - "Etapa"
+Cohesion: 0.15
+Nodes (11): Etapa, Armando, Descargando, Escuchando, Esperando, Leyendo, Preparando, Separando (+3 more)
 
 ### Community 155 - "web/package.json"
 Cohesion: 0.20
@@ -703,20 +722,28 @@ Nodes (4): AvanceSuave, fraseDeEspera(), FRASES, textoRestante()
 Cohesion: 0.13
 Nodes (5): Banco, Limitador, Salamander, Sampler, Voz
 
+### Community 160 - "transkun/transcribe.ts"
+Cohesion: 0.29
+Nodes (7): PEDAL_OF, toRate(), transcribeTranskun(), TRANSKUN_RATE, TranskunStage, TranskunMessage, TranskunRequest
+
 ### Community 161 - "DetectorBateria"
 Cohesion: 0.42
 Nodes (3): Bandas, DetectorBateria, Golpe
 
 ### Community 163 - "escena.ts"
-Cohesion: 0.06
-Nodes (41): PiezaWeb, 2026-12-20 (noche) · Las técnicas de guitarra se ven en 3D, Tecnica, conTecnicas(), Alineacion, alinear(), cruz(), ejesPrincipales() (+33 more)
+Cohesion: 0.07
+Nodes (37): Alineacion, alinear(), cruz(), ejesPrincipales(), por(), Vec3, AjusteCamara, BLANCO (+29 more)
 
-### Community 164 - "CuentaPanel.tsx"
-Cohesion: 0.43
-Nodes (4): cargarNube(), CuentaPanel(), Cuenta, useCuenta
+### Community 164 - "plan.ts"
+Cohesion: 0.38
+Nodes (5): comparar(), Local, Plan, planear(), Remota
+
+### Community 165 - "LivePanel.tsx"
+Cohesion: 0.19
+Nodes (12): textoConectar(), KeyboardSection(), METER_OPTIONS, MetronomeControls(), SOURCE_ICON, SOURCE_TEXT, STATUS_TEXT, click() (+4 more)
 
 ### Community 166 - "Sintes"
-Cohesion: 0.15
+Cohesion: 0.13
 Nodes (12): Sintes, Timbre, Acero, Bajo, Electrica, Nylon, Voz, Instrumento (+4 more)
 
 ### Community 167 - "Nube.kt"
@@ -724,28 +751,48 @@ Cohesion: 0.17
 Nodes (7): Local, Plan, planear(), Remota, resumir(), TakeJson, NubeTest
 
 ### Community 168 - "MicrofonoPantalla.kt"
-Cohesion: 0.09
-Nodes (7): BotonGrabar(), Consejos(), EstadoGrabacion(), GrabadoraMic, MicrofonoPantalla(), Onda(), rememberPedirNotificaciones()
+Cohesion: 0.10
+Nodes (12): Avance(), Confirmar(), Encabezado(), Panel(), PedirTexto(), BotonGrabar(), Consejos(), EstadoGrabacion() (+4 more)
+
+### Community 169 - "scripts"
+Cohesion: 0.33
+Nodes (6): scripts, compile, dev, dist, electron:get, typecheck
 
 ### Community 170 - "ref_node_fs"
 Cohesion: 0.19
 Nodes (6): androidEnv, r, r, { version }, outDir, [width = 1920, height = 1080, fps = 60]
+
+### Community 171 - "score.ts"
+Cohesion: 0.21
+Nodes (15): buildScore(), FIGURES, Measure, measureEvents(), mergePedalChanges(), NoteType, quantizeOnsets(), ScoreOptions (+7 more)
+
+### Community 172 - "main.ts"
+Cohesion: 0.27
+Nodes (13): aplicar(), baseMs, compasActual, dibujar(), elegir(), enVivo(), futuro, guardar() (+5 more)
 
 ### Community 174 - "muestras.mjs"
 Cohesion: 0.26
 Nodes (11): BATERIA, bateria(), CAPAS_BATERIA, convertir(), cuerdas(), DESTINO, leerSfz(), nombreNota() (+3 more)
 
 ### Community 175 - ".asignar"
+Cohesion: 0.36
+Nodes (5): Bateria, Forma, Guitarra, Pieza, Posicion
+
+### Community 176 - "beatGrid"
 Cohesion: 0.21
-Nodes (6): Bateria, Forma, Guitarra, Pieza, Posicion, InstrumentosTest
+Nodes (10): ADR-011 · Líneas de compás y pulso en el visualizador, Beat, beatAt(), beatGrid(), tempoAt(), Seconds, TempoPoint, rasgueos() (+2 more)
+
+### Community 177 - "asignarTrastes"
+Cohesion: 0.24
+Nodes (11): Afinacion, AFINACIONES, agrupar(), asignarTrastes(), Forma, formas(), manosPara(), Posicion (+3 more)
 
 ### Community 179 - "ServicioTrabajos.kt"
 Cohesion: 0.07
 Nodes (8): Estado, Exportacion, Fallo, Lista, Quieta, Trabajando, object@L150, ServicioTrabajos
 
-### Community 181 - "assertequals"
-Cohesion: 0.12
-Nodes (9): Grupo, Convertidas, Grabadas, Midi, Todo, Videos, Tecnicas, GrupoTest (+1 more)
+### Community 181 - "Origen"
+Cohesion: 0.09
+Nodes (17): Grupo, Convertidas, Grabadas, Midi, Todo, Videos, EstiloNota, Bloque (+9 more)
 
 ### Community 188 - "Lo que queda (resumen al 2026-11-17)"
 Cohesion: 0.22
@@ -756,36 +803,44 @@ Cohesion: 0.11
 Nodes (3): Exportador, Paquete, SuperficieGl
 
 ### Community 196 - "ExportarPantalla.kt"
-Cohesion: 0.07
-Nodes (15): Campo(), CuentaPanel(), ExportarPantalla(), Formato, Cuadrado, Horizontal, Vertical, par() (+7 more)
+Cohesion: 0.09
+Nodes (14): AvanceExportacion(), ExportarPantalla(), Formato, Cuadrado, Horizontal, Vertical, par(), VistaPrevia() (+6 more)
+
+### Community 197 - "notation/src/tempo.ts"
+Cohesion: 0.31
+Nodes (10): 2026-11-18 (tarde) · Pedidos de Jacobo tras probar la app, partitura(), alignPhase(), beatsOf(), estimateTempo(), gridFit(), onsetEnvelope(), steadyBeats() (+2 more)
 
 ### Community 198 - "edit.ts"
-Cohesion: 0.07
-Nodes (45): autoAssign(), hasNoHands(), mapNotes(), NoteMap, refinger(), removeNotes(), resizeNotes(), setFinger() (+37 more)
+Cohesion: 0.23
+Nodes (15): autoAssign(), hasNoHands(), mapNotes(), NoteMap, refinger(), removeNotes(), resizeNotes(), setFinger() (+7 more)
 
-### Community 201 - "keyboard.ts"
-Cohesion: 0.53
-Nodes (4): countOutOfRange(), KEYBOARD_PRESETS, KeyboardSize, keyCount()
+### Community 201 - "midi/src/export.ts"
+Cohesion: 0.24
+Nodes (9): saveMidi(), exportMidi(), noteEvents(), PEDAL_CC, pedalEvents(), secondsToTicks(), note(), Timed (+1 more)
+
+### Community 203 - "key.ts"
+Cohesion: 0.20
+Nodes (10): correlation(), estimateKey(), FLAT_ALTER, FLAT_NAMES, Key, MAJOR, MAJOR_FIFTHS, MINOR (+2 more)
 
 ## Knowledge Gaps
 - **83 isolated node(s):** `ADR-0018`, `./tsconfig.json`, `../../tsconfig.base.json`, `Presentacion`, `Partitura` (+78 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1157 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **60 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **65 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Lo que dijo Jacobo al probar la app nativa (2026-11-18)` connect `PiezasViejasTest.kt` to `main.ts`, `escena.ts`, `Nube.kt`, `colores.ts`, `assertequals`, `Lo que queda (resumen al 2026-11-17)`?**
-  _High betweenness centrality (0.299) - this node is a cross-community bridge._
+- **Why does `Lo que dijo Jacobo al probar la app nativa (2026-11-18)` connect `colores.ts` to `main.ts`, `PiezasViejasTest.kt`, `Nube.kt`, `.marcar`, `SeparadorTest`, `LiveSession`, `Origen`, `Lo que queda (resumen al 2026-11-17)`?**
+  _High betweenness centrality (0.292) - this node is a cross-community bridge._
 - **What connects `ADR-0018`, `./tsconfig.json`, `../../tsconfig.base.json` to the rest of the system?**
   _83 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `ui/src/index.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.0753045404208195 - nodes in this community are weakly interconnected._
-- **Why does `NubeTest` connect `Nube.kt` to `PiezasViejasTest.kt`, `Pieza`, `Plantilla`, `Nota`, `Teclado.kt`?**
-  _High betweenness centrality (0.247) - this node is a cross-community bridge._
+  _Cohesion score 0.07751937984496124 - nodes in this community are weakly interconnected._
+- **Why does `NubeTest` connect `Nube.kt` to `Renderizador`, `Pieza`, `Plantilla`, `Nota`, `colores.ts`?**
+  _High betweenness centrality (0.240) - this node is a cross-community bridge._
 - **Should `dependencies` be split into smaller, more focused modules?**
   _Cohesion score 0.14285714285714285 - nodes in this community are weakly interconnected._
-- **Why does `Pieza` connect `Pieza` to `PiezasViejasTest.kt`, `Exportador.kt`, `ExportarPantalla.kt`, `InicioPantalla.kt`, `Nube.kt`, `Nube`, `GrabarPantalla.kt`, `ServicioTrabajos.kt`, `Nota`, `assertequals`, `Secuencia`, `Teclado.kt`?**
-  _High betweenness centrality (0.153) - this node is a cross-community bridge._
+- **Why does `Pieza` connect `Pieza` to `Renderizador`, `PiezasViejasTest.kt`, `Exportador.kt`, `ExportarPantalla.kt`, `PiezaPantalla.kt`, `Nube.kt`, `InicioPantalla.kt`, `Nube`, `GrabarPantalla.kt`, `ServicioTrabajos.kt`, `Nota`, `Origen`, `Secuencia`, `Teclado.kt`?**
+  _High betweenness centrality (0.146) - this node is a cross-community bridge._
 - **Should `package.json` be split into smaller, more focused modules?**
-  _Cohesion score 0.06747638326585695 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06538461538461539 - nodes in this community are weakly interconnected._

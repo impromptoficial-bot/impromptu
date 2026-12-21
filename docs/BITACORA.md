@@ -21,7 +21,8 @@ Una entrada por sesión, la más reciente arriba.
   - **Luces de borde** cian y magenta por detrás, para que la guitarra se recorte contra el fondo (la Negra se perdía).
   - **Intro de cámara** (3,2 s al empezar la pieza): la cámara parte de un plano general de la guitarra flotando y llega en arco hasta la cámara elegida. Depende solo del tiempo de la pieza, así sale igual en el video exportado. Ajuste "Intro de cámara" en Guitarra (encendido de entrada; `show.intro3d`).
 - Verificado: cuadros a 0; 0,8; 1,6; 2,4 y 3,3 s con la Negra y la Roja (`D:/.cache/claude-tmp/camara/intro*.png`). Lint, typecheck y pruebas en verde.
-- Falta: la **mano translúcida** que toca (el modelo "Rigged hand" ya está en `modelos3d/mano`, CC BY-SA). Hay que animar los dedos según cuerda y traste: es el siguiente paso grande.
+- **Mano translúcida** (interruptor "Mano translúcida" en Ajustes → Guitarra 3D, apagado por defecto): la mano "Rigged hand" (CC BY-SA) en pose de garra, como un fantasma cian. Se baja solo si se pide; sigue el traste más bajo que se pisa (el índice en ese traste), se desliza suave entre posiciones y baja un poco en cada golpe. En la cámara baja va con opacidad 0,4; de frente y desde arriba baja a 0,16 porque, al estar tan cerca, tapaba las notas. Verificado con capturas del estudio real (Negra, Roja y Azul; 16:9 y 9:16), lint, typecheck, pruebas y e2e fase 11 en verde.
+- Falta (mano): los dedos no se mueven uno por uno según cuerda; es la misma pose que se desplaza. Mover cada dedo es el siguiente paso si a Jacobo le gusta la idea.
 
 ### 2026-12-20 (noche) · Las técnicas de guitarra se ven en 3D
 - Pedido de Jacobo: "el entendimiento de cada técnica y cómo se debería ver, es importante eso".
