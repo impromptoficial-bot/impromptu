@@ -25,6 +25,10 @@ const CREDITOS: [string, string][] = [
   ['Partitura', 'OpenSheetMusicDisplay (BSD-3-Clause).'],
   ['Video', 'Mediabunny (MPL-2.0).'],
   ['Visualizador', 'PixiJS (MIT).'],
+  [
+    'Guitarras en 3D',
+    'Basadas en "Classic Electric Guitar - Game Ready / Low Poly" de Renend Studio, "Guitar" de Kastorides y "Electric Guitar" de Logan_12352u (Sketchfab, CC BY 4.0). Modificadas: acomodadas a la escala real, con puntos en los trastes y, en la negra, herrajes cromados. Mano: "Rigged hand" de Elena FF (Sketchfab, CC BY-SA 4.0). Vista 3D con three.js (MIT).',
+  ],
   ['Íconos', 'Lucide (ISC).'],
   ['Tipografías', 'Martian Mono y Archivo (SIL Open Font License 1.1).'],
 ];

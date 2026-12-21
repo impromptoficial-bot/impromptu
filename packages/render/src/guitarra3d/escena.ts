@@ -27,6 +27,7 @@ import {
   Scene,
   Shape,
   SRGBColorSpace,
+  SphereGeometry,
   Sprite,
   SpriteMaterial,
   Vector2,
@@ -214,7 +215,9 @@ export class Guitarra3D {
     if (info) {
       cargado = this.modelos.get(info.id) ?? null;
       if (!cargado) {
-        const gltf = await new GLTFLoader().loadAsync(`${base}${info.id}/scene.gltf`);
+        const gltf = await new GLTFLoader().loadAsync(
+          `${base}${info.id}/${info.archivo ?? 'guitarra.gltf'}`,
+        );
         cargado = this.alinearModelo(gltf.scene, info);
         this.modelos.set(info.id, cargado);
       }
@@ -250,6 +253,20 @@ export class Guitarra3D {
       }
     });
     escena.updateMatrixWorld(true);
+    // Los modelos preparados (`scripts/guitarras3d/hornear.py`) ya vienen acomodados a la escala de
+    // la escena y traen puntos en la cejuela, cada traste y los bordes del diapasón: no hay que
+    // adivinar nada.
+    const ref = (nombre: string) => escena.getObjectByName(nombre)?.getWorldPosition(new Vector3());
+    const [a0, g0, a12, g12] = ['00_agudo', '00_grave', '12_agudo', '12_grave'].map((n) =>
+      ref(`Impromptu_borde_${n}`),
+    );
+    if (a0 && g0 && a12 && g12) {
+      const w0 = a0.distanceTo(g0);
+      const w12 = a12.distanceTo(g12);
+      if (info.pintar) pintarPorForma(escena, info.pintar.cuerpo);
+      return { obj: escena, anchos: [w0, w0 + ((w12 - w0) * trasteX(TRASTES)) / trasteX(12)] };
+    }
+    // Un modelo nuevo, sin preparar: alineación automática (aproximada; ver scripts/guitarras3d).
     const puntos: number[] = [];
     const v = new Vector3();
     escena.traverse((o) => {
@@ -294,29 +311,12 @@ export class Guitarra3D {
     // calibración (`scripts/guitarras3d/`).
     const g = globalThis as { __medirGuitarra?: Record<string, number[]> };
     if (g.__medirGuitarra) g.__medirGuitarra[info.id] = [...matriz.elements];
-    let anchos: Anchos = a.anchos;
-    const c = info.calibre;
-    if (c) {
-      // La alineación automática deja el mástil un poco girado y con otra escala (Jacobo vio las
-      // notas fuera de su traste): se corrige con lo medido en el modelo. Cejuela al origen, el
-      // mástil derecho sobre +x y la escala real; las cuerdas siguen a 4 mm de altura.
-      const k = ESCALA / c.escala;
-      const correccion = new Matrix4()
-        .makeTranslation(0, 0.004 * (1 - k), 0)
-        .multiply(new Matrix4().makeScale(k, k, k))
-        .multiply(new Matrix4().makeRotationY(c.giro))
-        .multiply(new Matrix4().makeTranslation(-c.cejuela[0], 0, -c.cejuela[1]));
-      matriz.premultiply(correccion);
-      const w0 = c.anchos[0] * k;
-      const w12 = c.anchos[1] * k;
-      anchos = [w0, w0 + ((w12 - w0) * trasteX(TRASTES)) / trasteX(12)];
-    }
     const envoltura = new Group();
     envoltura.matrixAutoUpdate = false;
     envoltura.matrix.copy(matriz);
     envoltura.add(escena);
     if (info.pintar) pintarPorForma(envoltura, info.pintar.cuerpo);
-    return { obj: envoltura, anchos };
+    return { obj: envoltura, anchos: a.anchos };
   }
 
   setCamara(c: CamaraGuitarra): void {
@@ -394,10 +394,58 @@ export class Guitarra3D {
         this.piezas.add(marca);
       }
     }
-    // Clavijero y cuerpo (provisionales hasta tener los modelos reales).
-    const clavijero = new Mesh(new BoxGeometry(0.17, 0.012, 0.075), madera);
-    clavijero.position.set(-0.095, -0.006, 0.004);
+    // Clavijero: una pala con forma (no un bloque), las seis clavijas en línea del lado de las
+    // graves, con su poste y su llave de metal, y las cuerdas que siguen de la cejuela a cada poste
+    // (Jacobo: "donde están las perillas para girar se ve muy falso").
+    const clavijero = new Mesh(
+      new ExtrudeGeometry(formaClavijero(), {
+        depth: 0.011,
+        bevelEnabled: true,
+        bevelSize: 0.0015,
+        bevelThickness: 0.0015,
+        bevelSegments: 3,
+        curveSegments: 24,
+      }),
+      madera,
+    );
+    clavijero.rotation.x = Math.PI / 2;
+    clavijero.position.set(0, -0.0035, 0);
     this.piezas.add(clavijero);
+    const cromo = new MeshStandardMaterial({ color: 0xcfccc6, metalness: 1, roughness: 0.32 });
+    const poste = new CylinderGeometry(0.0035, 0.0038, 0.011, 20);
+    const buje = new CylinderGeometry(0.0052, 0.0052, 0.002, 24);
+    const eje = new CylinderGeometry(0.0012, 0.0012, 0.016, 10);
+    eje.rotateX(Math.PI / 2);
+    const llave = new SphereGeometry(0.0075, 20, 12);
+    const cuerdasClavijero = Math.min(6, this.numCuerdas);
+    for (let i = 0; i < cuerdasClavijero; i++) {
+      // La cuerda más grave (la última) va al poste más cercano a la cejuela.
+      const s = cuerdasClavijero - i;
+      const x = -0.05 - i * 0.024;
+      const z = -0.016 - i * 0.0012;
+      const p = new Mesh(poste, cromo);
+      p.position.set(x, 0.0035, z);
+      const b = new Mesh(buje, cromo);
+      b.position.set(x, -0.0015, z);
+      // El eje sale por el borde de la pala y termina en la llave (aplanada, como las de verdad).
+      const e = new Mesh(eje, cromo);
+      e.position.set(x, -0.009, z - 0.02);
+      const l = new Mesh(llave, cromo);
+      l.scale.set(0.75, 0.35, 1.25);
+      l.position.set(x, -0.009, z - 0.034);
+      this.piezas.add(p, b, e, l);
+      // Tramo de cuerda de la cejuela al poste.
+      const z0 = cuerdaZ(s, this.numCuerdas, 0, this.anchos);
+      const largo = Math.hypot(x, z - z0);
+      const tramo = new Mesh(
+        new CylinderGeometry(0.00045 + s * 0.00012, 0.00045 + s * 0.00012, largo, 6),
+        new MeshStandardMaterial({ color: 0xd8d4cc, metalness: 0.85, roughness: 0.3 }),
+      );
+      tramo.geometry.rotateZ(Math.PI / 2);
+      tramo.position.set(x / 2, 0.0045, (z + z0) / 2);
+      tramo.rotation.y = -Math.atan2(z - z0, x);
+      this.piezas.add(tramo);
+    }
     const cuerpo = new Mesh(
       new ExtrudeGeometry(formaCuerpo(), {
         depth: 0.04,
@@ -748,6 +796,7 @@ function pintarPorForma(raiz: Object3D, colorCuerpo: number): void {
   const arce = new MeshStandardMaterial({ color: 0xc9925a, roughness: 0.5 });
   const cromo = new MeshStandardMaterial({ color: 0xd9d9d9, metalness: 0.95, roughness: 0.22 });
   const negro = new MeshStandardMaterial({ color: 0x141414, roughness: 0.45 });
+  const niquel = new MeshStandardMaterial({ color: 0xc8c4bc, metalness: 0.9, roughness: 0.3 });
   const caja = new Box3();
   const tam = new Vector3();
   const centro = new Vector3();
@@ -758,8 +807,13 @@ function pintarPorForma(raiz: Object3D, colorCuerpo: number): void {
     caja.getSize(tam);
     caja.getCenter(centro);
     if (tam.z > 0.15) m.material = laca;
+    // Las cuerdas van de la cejuela al puente (más de 60 cm); los trastes, una pieza larga y baja
+    // sobre el diapasón. Antes salían color madera (Jacobo: "se ve muy falso").
+    else if (tam.x > 0.6) m.material = cromo;
+    else if (tam.x > 0.25 && tam.y < 0.012 && centro.y > -0.008) m.material = niquel;
     else if (tam.x > 0.25) m.material = centro.y > -0.008 ? diapason : arce;
-    else if (centro.x < 0 && tam.x > 0.08) m.material = arce;
+    // Clavijero (ancho) y, a su lado, las llaves de las clavijas (metal).
+    else if (centro.x < 0 && tam.x > 0.08) m.material = tam.z > 0.06 ? arce : cromo;
     else if (tam.z > 0.03 && tam.x < 0.035 && tam.y < 0.03) m.material = negro;
     else m.material = cromo;
   });
@@ -794,4 +848,21 @@ function formaCuerpo(): Shape {
   s.bezierCurveTo(-0.02, -0.045, -0.005, -0.035, 0, -0.03);
   s.closePath();
   return s;
+}
+
+/**
+ * Pala del clavijero de la "Sencilla", vista desde arriba (x hacia la cejuela en 0, z a lo ancho):
+ * genérica, de seis en línea, sin la forma de ninguna marca.
+ */
+function formaClavijero(): Shape {
+  const f = new Shape();
+  f.moveTo(0.001, 0.0215);
+  f.bezierCurveTo(-0.02, 0.0215, -0.03, 0.03, -0.055, 0.031);
+  f.lineTo(-0.155, 0.026);
+  f.bezierCurveTo(-0.18, 0.025, -0.196, 0.012, -0.195, -0.004);
+  f.bezierCurveTo(-0.194, -0.02, -0.183, -0.03, -0.165, -0.031);
+  f.lineTo(-0.04, -0.03);
+  f.bezierCurveTo(-0.022, -0.03, -0.012, -0.0215, 0.001, -0.0215);
+  f.closePath();
+  return f;
 }

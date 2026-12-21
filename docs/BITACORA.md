@@ -14,6 +14,18 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-20 (noche) · Modelos de guitarra preparados, con puntos en cada traste, y clavijas que no se ven falsas
+- Pedido de Jacobo: mejorar las guitarras, sobre todo las clavijas ("se ve muy falso"), y ponerle al modelo puntos para saber dónde están los trastes.
+- Hecho:
+  - `scripts/guitarras3d/hornear.py` escribe `guitarra.gltf` junto a cada `scene.gltf` original:
+    - un nodo raíz con la matriz que acomoda la guitarra (cejuela en 0, mástil en +x, escala real 0,648);
+    - puntos vacíos `Impromptu_traste_00` … `_22` y los bordes del diapasón en la cejuela y en el 12;
+    - en la Negra, sin la versión gastada y con los herrajes cromados (rugosidad baja donde la textura marca metal).
+    La geometría no se toca. La app carga `guitarra.gltf` y toma el ancho de los puntos. La alineación automática queda solo para modelos nuevos sin preparar. Se quitó `calibre` de `modelos.ts`: ahora va dentro del archivo.
+  - Roja: la regla que la pinta por forma pintaba cuerdas y trastes color madera, y las llaves de las clavijas color arce. Ahora cuerdas y llaves son de cromo y los trastes de níquel.
+  - Sencilla: el clavijero era un bloque. Ahora es una pala con forma, con seis clavijas en línea (poste, buje, eje y llave) y las cuerdas siguen de la cejuela a cada poste.
+- Verificado: capturas desde arriba con guías (coinciden en las tres) y primeros planos de las clavijas; lint, typecheck y pruebas en verde.
+
 ### 2026-12-20 · Guitarras 3D calibradas con Blender: las notas caen en su traste
 - Lo que vio Jacobo: "las notas tienen que caer en el traste que es", "las cuerdas de la de abajo están corridas" y "el cálculo de trastes no está bien". Propuso usar Blender.
 - Causa: la alineación automática adivina el eje por la forma de toda la guitarra (el cuerpo es asimétrico). Por eso la Negra quedó girada 3,0° y la Roja 4,6°, y las tres con otra escala (0,835, 0,693 y 0,795 en vez de 0,648). Las notas, las cuerdas de la escena y la vibración quedaban fuera de los trastes y las cuerdas del modelo.
