@@ -84,3 +84,35 @@ test('el video sigue en segundo plano al cerrar la ventana y se descarga solo', 
   const archivo = await descarga;
   expect(archivo.suggestedFilename()).toMatch(/\.(mp4|webm)$/);
 });
+
+test('con la guitarra en 3D, el video y su vista previa salen en 3D (pedido 63)', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'celular', 'Exportar está en el estudio de escritorio');
+  // Sin verificar: la primera corrida pasó de 10 minutos exportando la pieza entera en 1080p.
+  test.skip(!!process.env.CI, 'Muy lenta para el CI hasta medir cuánto tarda');
+  test.setTimeout(600_000);
+  await page.goto('/estudio');
+  await page
+    .getByRole('button', { name: /arpegios/ })
+    .filter({ hasText: /Guitarra/ })
+    .first()
+    .click();
+  await expect(page.getByRole('button', { name: /Reproducir/ }).first()).toBeEnabled();
+  await page.getByRole('switch', { name: 'Guitarra en 3D' }).click();
+  await expect(page.getByRole('img', { name: 'Guitarra en 3D' })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Exportar video' }).first().click();
+  const dialogo = page.getByRole('dialog', { name: 'Exportar video' });
+  const previa = dialogo.getByRole('img', { name: 'Vista previa del video' }).locator('canvas');
+  await expect(previa).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(2500);
+  await previa.screenshot({ path: `test-results/capturas/exportar-3d-previa.png` });
+  await dialogo.getByRole('radio', { name: '30 fps' }).click();
+  const descarga = page.waitForEvent('download', { timeout: 560_000 });
+  await dialogo.getByRole('button', { name: 'Exportar', exact: true }).click();
+  const archivo = await descarga;
+  expect(archivo.suggestedFilename()).toMatch(/\.(mp4|webm)$/);
+  await archivo.saveAs(
+    `test-results/capturas/exportar-3d.${archivo.suggestedFilename().split('.').pop()}`,
+  );
+});

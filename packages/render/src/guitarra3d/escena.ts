@@ -180,6 +180,9 @@ export class Guitarra3D {
   private puaCuerda = 3;
   private puaGolpe = -10;
   private puaSentido = 1;
+  private tAnterior = 0;
+  /** Cuadros de 60 fps desde el anterior (ver `render`). */
+  private pasos = 1;
   private foco = 0.25;
   private guias: { grupo: Group; anchos: Anchos } | null = null;
 
@@ -490,7 +493,7 @@ export class Guitarra3D {
     const g = Math.min(1, Math.max(0, (t - this.puaGolpe) / 0.12));
     // Antes del golpe espera a un lado de la cuerda; al pulsar la cruza (abajo o arriba, alternado).
     const cruce = (suave(g) - 0.5) * 0.009 * this.puaSentido;
-    this.puaZ += (objetivo - this.puaZ) * 0.3;
+    this.puaZ += (objetivo - this.puaZ) * this.seguir(0.3);
     const hunde = Math.sin(Math.PI * g) * 0.002;
     pua.position.set(x, 0.0035 - hunde, this.puaZ + cruce);
     // Inclinada hacia el puente, como se sostiene, y girando un poco al cruzar.
@@ -503,7 +506,7 @@ export class Guitarra3D {
     if (this.fantasma) this.fantasma.opacity = this.camara === 'baja' ? 0.4 : 0.16;
     // El índice va en el traste más bajo que se pisa; el resto de los dedos cubre los siguientes.
     const objetivo = centroTraste(Math.max(1, this.manoTraste)) + 0.048;
-    this.manoX += (objetivo - this.manoX) * 0.12;
+    this.manoX += (objetivo - this.manoX) * this.seguir(0.12);
     const golpe = Math.max(0, 1 - (t - this.ultimoGolpe) / 0.12);
     this.mano.position.set(this.manoX, -0.1 - golpe * 0.004, 0.06);
   }
@@ -520,7 +523,18 @@ export class Guitarra3D {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Fracción del camino que se recorre ahora si a 60 fps se recorre `k` por cuadro. */
+  private seguir(k: number): number {
+    return 1 - Math.pow(1 - k, this.pasos);
+  }
+
   render(t: number): void {
+    // Cuántos cuadros de 60 fps pasaron: así la cámara, la mano y la púa se mueven igual en
+    // pantalla que en el video exportado (a 30 fps). Un salto o un rebobinado se toma como un
+    // paso largo, para que lleguen enseguida.
+    const dt = t - this.tAnterior;
+    this.pasos = dt > 0 && dt < 0.5 ? dt * 60 : 30;
+    this.tAnterior = t;
     this.actualizarNotas(t);
     this.moverMano(t);
     this.moverPua(t);
@@ -876,7 +890,7 @@ export class Guitarra3D {
     });
     if (Number.isFinite(pisados)) this.manoTraste = pisados;
     // La cámara sigue la zona del mástil donde se está tocando.
-    if (cuantas > 0) this.foco += (suma / cuantas - this.foco) * 0.04;
+    if (cuantas > 0) this.foco += (suma / cuantas - this.foco) * this.seguir(0.04);
   }
 
   private nota(i: number): NotaVisible {

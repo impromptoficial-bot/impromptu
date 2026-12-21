@@ -2,6 +2,7 @@ import { Piano, Sintes, takeVoices } from '@impromptu/audio';
 import type { KeyboardCalibration, Take } from '@impromptu/core';
 import { Visualizer } from '@impromptu/render';
 import type { VisualSettings } from '@impromptu/render';
+import type { ModeloGuitarra } from '@impromptu/render/guitarra3d';
 import {
   ALL_FORMATS,
   AudioBufferSource,
@@ -40,8 +41,49 @@ export interface ExportOptions {
    * archivo en el instante exacto (no del reproductor), con su desfase y su calibración.
    */
   video?: { file: Blob; offset: number; calibration?: KeyboardCalibration } | null;
+  /**
+   * Pedido 63: guitarra o bajo en 3D (como en el estudio con "Guitarra en 3D"). Si viene, cada
+   * cuadro sale de la escena 3D en vez del visualizador, con la intro de la cámara al empezar.
+   */
+  guitarra3d?: OpcionesVideo3D | null;
   onProgress?: (progress: ExportProgress) => void;
   signal?: AbortSignal;
+}
+
+export interface OpcionesVideo3D {
+  /** Id del modelo (`MODELOS_GUITARRA`) o null para la guitarra sencilla. */
+  modelo: ModeloGuitarra['id'] | null;
+  /** Carpeta de los modelos (`modelos3d/` de la web). */
+  base: string;
+  camara: 'baja' | 'frente' | 'arriba';
+  intro: boolean;
+  mano: boolean;
+  neon: boolean;
+}
+
+/** Lo que dibuja los cuadros: el visualizador o la guitarra 3D. */
+interface Dibujante {
+  canvas: HTMLCanvasElement;
+  render(t: number): void;
+  destroy(): void;
+}
+
+async function guitarra3dParaVideo(
+  take: Take,
+  width: number,
+  height: number,
+  o: OpcionesVideo3D,
+): Promise<Dibujante> {
+  const { Guitarra3D } = await import('@impromptu/render/guitarra3d');
+  const g = await Guitarra3D.create({ width, height, resolution: 1 });
+
+  g.setCamara(o.camara);
+  g.setIntro(o.intro);
+  g.setNeon(o.neon);
+  await g.setModelo(o.modelo, o.base);
+  await g.setMano(o.mano);
+  g.setTake(take);
+  return g;
 }
 
 export interface ExportProgress {
@@ -125,17 +167,21 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
         : new WebMOutputFormat(),
     target: new BufferTarget(),
   });
-  const viz = await Visualizer.create({
-    width,
-    height,
-    resolution: 1,
-    preserveDrawingBuffer: true,
-    animaciones: false,
-  });
+  const viz = opts.guitarra3d
+    ? null
+    : await Visualizer.create({
+        width,
+        height,
+        resolution: 1,
+        preserveDrawingBuffer: true,
+        animaciones: false,
+      });
+  const dibujante: Dibujante =
+    viz ?? (await guitarra3dParaVideo(take, width, height, opts.guitarra3d!));
   try {
-    viz.setTake(take);
-    viz.setSettings(opts.settings);
-    const video = new CanvasSource(viz.canvas, {
+    viz?.setTake(take);
+    viz?.setSettings(opts.settings);
+    const video = new CanvasSource(dibujante.canvas, {
       codec: format.video,
       bitrate: QUALITY_HIGH,
       keyFrameInterval: 2,
@@ -151,7 +197,7 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
 
     const total = frameCount(take.duration, fps);
     const frames = opts.video ? await videoFrames(opts.video, total, fps) : null;
-    viz.setCalibration(opts.video?.calibration ?? null);
+    viz?.setCalibration(opts.video?.calibration ?? null);
     for (let i = 0; i < total; i++) {
       if (signal?.aborted) {
         await output.cancel();
@@ -159,9 +205,9 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
       }
       if (frames) {
         const frame = await frames.next(i);
-        viz.setVideoFrame(frame?.canvas ?? null, frame?.width ?? 0, frame?.height ?? 0);
+        viz?.setVideoFrame(frame?.canvas ?? null, frame?.width ?? 0, frame?.height ?? 0);
       }
-      viz.render(frameTime(i, fps));
+      dibujante.render(frameTime(i, fps));
       await video.add(frameTime(i, fps), 1 / fps);
       if (i % 15 === 0) opts.onProgress?.({ phase: 'video', value: i / total });
     }
@@ -177,7 +223,7 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
       frames: total,
     };
   } finally {
-    viz.destroy();
+    dibujante.destroy();
   }
 }
 

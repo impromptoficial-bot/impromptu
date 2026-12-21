@@ -7,6 +7,7 @@ import { engine, useAudio } from './audio';
 import { audioOffset, useOwnAudio } from './ownAudio';
 import { useVideo, videoOffset } from './video';
 import { ExportPreview } from './ExportPreview';
+import { opcionesVideo3D } from './video3d';
 import { useStudio } from './store';
 import {
   actualizarTrabajo,
@@ -124,7 +125,9 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
         : take.duration;
       const cam = useVideo.getState().video;
       const usesVideo = settings.layout !== 'visualizer';
+      const guitarra3d = opcionesVideo3D(settings, useStudio.getState().instrumento);
       const result = await exportVideo({
+        guitarra3d,
         take: { ...take, duration },
         ownAudio,
         video:
