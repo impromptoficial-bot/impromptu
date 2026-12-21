@@ -123,6 +123,8 @@ export interface VisualProject {
     /** Pedido 63: guitarra y bajo en 3D (como Whammy, con cámara y modelo propios). */
     vista3d?: boolean;
     camara3d?: 'baja' | 'frente' | 'arriba';
+    /** Al empezar, la cámara llega desde lejos a la guitarra flotando en el espacio (como Whammy). */
+    intro3d?: boolean;
     /** P25: qué guitarra 3D (sin valor: la negra clásica). */
     modelo3d?: 'provisional' | 'renend' | 'kastorides' | 'logan'; // pedido 63: guitarra y bajo con la zona de notas en perspectiva (encendida si falta)
   };

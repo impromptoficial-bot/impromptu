@@ -280,6 +280,13 @@ export function SettingsPanel() {
               onChange={(camara3d) => setSettings({ show: { ...settings.show, camara3d } })}
             />
           )}
+          {settings.show.vista3d === true && (
+            <Switch
+              label="Intro de cámara"
+              checked={settings.show.intro3d !== false}
+              onChange={(intro3d) => setSettings({ show: { ...settings.show, intro3d } })}
+            />
+          )}
           {/* Pedido 63: las notas vienen desde lejos, como por un mástil que se aleja. */}
           <Switch
             label="Mástil en perspectiva"

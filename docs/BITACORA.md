@@ -14,6 +14,15 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-20 (noche) · La guitarra flota en el espacio y la cámara llega con una intro, como Whammy
+- Pedido de Jacobo: "está como en un espacio y la guitarra flotando, y entra como en un video de introducción, se acerca a la guitarra y comienza a tocar".
+- Hecho:
+  - **Espacio** alrededor de la guitarra: 1800 estrellas fijas con semilla (siempre iguales), sin niebla, y tres nubes de color muy tenues (magenta, cian y violeta).
+  - **Luces de borde** cian y magenta por detrás, para que la guitarra se recorte contra el fondo (la Negra se perdía).
+  - **Intro de cámara** (3,2 s al empezar la pieza): la cámara parte de un plano general de la guitarra flotando y llega en arco hasta la cámara elegida. Depende solo del tiempo de la pieza, así sale igual en el video exportado. Ajuste "Intro de cámara" en Guitarra (encendido de entrada; `show.intro3d`).
+- Verificado: cuadros a 0; 0,8; 1,6; 2,4 y 3,3 s con la Negra y la Roja (`D:/.cache/claude-tmp/camara/intro*.png`). Lint, typecheck y pruebas en verde.
+- Falta: la **mano translúcida** que toca (el modelo "Rigged hand" ya está en `modelos3d/mano`, CC BY-SA). Hay que animar los dedos según cuerda y traste: es el siguiente paso grande.
+
 ### 2026-12-20 (noche) · Las técnicas de guitarra se ven en 3D
 - Pedido de Jacobo: "el entendimiento de cada técnica y cómo se debería ver, es importante eso".
 - Hecho (`escena.ts`, `tecnicas3d.ts`):

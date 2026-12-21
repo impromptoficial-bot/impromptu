@@ -101,6 +101,7 @@ export function VisualizerView({
   }, [usar3d]);
   useEffect(() => g3d?.setTake(take), [g3d, take]);
   useEffect(() => g3d?.setCamara(settings.show.camara3d ?? 'baja'), [g3d, settings.show.camara3d]);
+  useEffect(() => g3d?.setIntro(settings.show.intro3d !== false), [g3d, settings.show.intro3d]);
   useEffect(() => {
     const m = settings.show.modelo3d ?? 'renend';
     void g3d?.setModelo(m === 'provisional' ? null : m, `${import.meta.env.BASE_URL}modelos3d/`);

@@ -28,6 +28,8 @@ import {
   Shape,
   SRGBColorSpace,
   SphereGeometry,
+  Points,
+  PointsMaterial,
   Sprite,
   SpriteMaterial,
   Vector2,
@@ -93,6 +95,8 @@ const ALTURA_CAIDA = 0.32;
 const MAX_NOTAS = 96;
 /** Reflejo del estudio por omisión (cada modelo puede pedir otro). */
 const ENTORNO = 0.5;
+/** Segundos que dura la intro de cámara. */
+const INTRO = 3.2;
 /** Puntos a lo largo de la cinta de una técnica. */
 const SEG_CINTA = 24;
 const BLANCO = new Color(0xffffff);
@@ -151,6 +155,7 @@ export class Guitarra3D {
   private readonly texturasNumero = new Map<number, CanvasTexture>();
   private readonly texturasEtiqueta = new Map<string, CanvasTexture>();
   private camara: CamaraGuitarra = 'baja';
+  private intro = true;
   private foco = 0.25;
   private guias: { grupo: Group; anchos: Anchos } | null = null;
 
@@ -181,8 +186,17 @@ export class Guitarra3D {
     const cian = new PointLight(0x2ee6ff, 0.015, 1.2);
     cian.position.set(0.1, 0.15, 0.25);
     this.scene.add(cian);
+    // Luces de borde por detrás (neón cian y magenta, como Whammy): recortan la guitarra contra el
+    // espacio, sobre todo la negra, que si no se pierde en el fondo.
+    const bordeCian = new DirectionalLight(0x2ee6ff, 1.1);
+    bordeCian.position.set(-0.6, -0.3, -1);
+    this.scene.add(bordeCian);
+    const bordeMagenta = new DirectionalLight(0xff4fd8, 0.8);
+    bordeMagenta.position.set(1.2, 0.2, -0.8);
+    this.scene.add(bordeMagenta);
 
     this.scene.add(this.guitarra);
+    this.scene.add(espacio());
     this.construirProvisional();
 
     this.composer = new EffectComposer(this.renderer);
@@ -364,6 +378,11 @@ export class Guitarra3D {
     this.camara = c;
   }
 
+  /** Intro de cámara: al empezar la pieza, la cámara llega desde lejos (como Whammy). */
+  setIntro(on: boolean): void {
+    this.intro = on;
+  }
+
   resize(width: number, height: number): void {
     const w = Math.max(1, Math.floor(width));
     const h = Math.max(1, Math.floor(height));
@@ -378,7 +397,7 @@ export class Guitarra3D {
 
   render(t: number): void {
     this.actualizarNotas(t);
-    this.colocarCamara();
+    this.colocarCamara(t);
     this.composer.render();
   }
 
@@ -898,7 +917,7 @@ export class Guitarra3D {
 
   // ---------------------------------------------------------------- cámara
 
-  private colocarCamara(): void {
+  private colocarCamara(t: number): void {
     const f = this.foco;
     const mira = new Vector3(f, 0, 0);
     if (this.camara === 'baja') {
@@ -915,6 +934,18 @@ export class Guitarra3D {
       this.camera.position.set(f + 0.02, 0.2, 0.22);
     } else {
       this.camera.position.set(f, 0.42, 0.0001);
+    }
+    // Intro (como Whammy): la guitarra flota en el espacio y la cámara llega desde lejos, rodeándola,
+    // hasta donde se toca. Depende solo del tiempo de la pieza: sale igual en el video exportado.
+    if (this.intro && t >= 0 && t < INTRO) {
+      const e = suave(t / INTRO);
+      const desde = new Vector3(-0.25, 0.42, 1.05);
+      const mirarDesde = new Vector3(0.45, -0.02, 0);
+      const fin = this.camera.position.clone();
+      this.camera.position.lerpVectors(desde, fin, e);
+      // Un arco: sube un poco a mitad de camino en vez de ir en línea recta.
+      this.camera.position.y += Math.sin(e * Math.PI) * 0.12;
+      mira.lerpVectors(mirarDesde, mira.clone(), e);
     }
     // Solo para afinar el encuadre desde las pruebas: globalThis.__camaraGuitarra.
     const ajuste = (globalThis as { __camaraGuitarra?: AjusteCamara }).__camaraGuitarra;
@@ -1079,4 +1110,86 @@ function trazarCinta(geo: BufferGeometry, puntos: readonly Vector3[], ancho: num
     pos.setXYZ(k * 2 + 1, q.x + lado.x * w, q.y + lado.y * w, q.z + lado.z * w);
   }
   pos.needsUpdate = true;
+}
+
+/**
+ * El espacio donde flota la guitarra (como Whammy): estrellas fijas alrededor y unas nubes de color
+ * muy tenues. Sin niebla, para que se vean lejos. Siempre igual (semilla fija).
+ */
+function espacio(): Group {
+  const grupo = new Group();
+  let semilla = 20261220;
+  const azar = () => {
+    semilla = (semilla * 1664525 + 1013904223) % 4294967296;
+    return semilla / 4294967296;
+  };
+  const cuantas = 1800;
+  const pos = new Float32Array(cuantas * 3);
+  const col = new Float32Array(cuantas * 3);
+  const tonos = [
+    new Color(0xffffff),
+    new Color(0xbfd4ff),
+    new Color(0xffd9a8),
+    new Color(0xd9c2ff),
+  ];
+  for (let i = 0; i < cuantas; i++) {
+    // Repartidas en una cáscara alrededor de la guitarra.
+    const u = azar() * 2 - 1;
+    const a = azar() * Math.PI * 2;
+    const r = 3 + azar() * 5;
+    const h = Math.sqrt(1 - u * u);
+    pos[i * 3] = 0.45 + r * h * Math.cos(a);
+    pos[i * 3 + 1] = r * u;
+    pos[i * 3 + 2] = r * h * Math.sin(a);
+    const c = tonos[Math.floor(azar() * tonos.length)]!.clone().multiplyScalar(
+      0.45 + azar() * 0.55,
+    );
+    col[i * 3] = c.r;
+    col[i * 3 + 1] = c.g;
+    col[i * 3 + 2] = c.b;
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new BufferAttribute(pos, 3));
+  geo.setAttribute('color', new BufferAttribute(col, 3));
+  const estrellas = new Points(
+    geo,
+    new PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, fog: false }),
+  );
+  grupo.add(estrellas);
+  // Nubes: manchas suaves de magenta y cian, muy transparentes.
+  const nube = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const ctx = c.getContext('2d')!;
+    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new CanvasTexture(c);
+    tex.colorSpace = SRGBColorSpace;
+    return tex;
+  })();
+  const nubes: [number, number, number, number, number][] = [
+    [0xff4fd8, -4, 1.5, -6, 6],
+    [0x2ee6ff, 5.5, -1, -5.5, 6],
+    [0x7a6cff, 0.5, 4, 6.5, 7],
+  ];
+  for (const [color, x, y, z, tam] of nubes) {
+    const s = new Sprite(
+      new SpriteMaterial({
+        map: nube,
+        color,
+        transparent: true,
+        opacity: 0.08,
+        depthWrite: false,
+        blending: AdditiveBlending,
+        fog: false,
+      }),
+    );
+    s.position.set(x, y, z);
+    s.scale.set(tam, tam, 1);
+    grupo.add(s);
+  }
+  return grupo;
 }
