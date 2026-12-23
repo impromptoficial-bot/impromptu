@@ -56,6 +56,9 @@ import { rasgueos } from '../rasgueo';
 import { destacado, golpeActual, marcarRepetidos } from './rasgueos3d';
 import type { Rasgueo3D } from './rasgueos3d';
 import { PanelAcordes, lugarPanel } from './panel';
+import { planearMano } from './dedos3d';
+import type { PlanMano } from './dedos3d';
+import { ManoGuitarra, materialMano, vestirMano } from './mano3d';
 import { presencia } from './presencia';
 import { focoEn, zonasCamara } from './zonas';
 import type { ZonaCamara } from './zonas';
@@ -214,12 +217,10 @@ export class Guitarra3D {
   private mano: Group | null = null;
   private manoPedida = false;
   private cargandoMano = false;
-  private fantasma: MeshStandardMaterial | null = null;
   private base = '';
-  private manoX = 0.2;
-  /** Traste del índice (el más bajo que se pisa ahora o enseguida) y cuándo empezó la última nota. */
-  private manoTraste = 5;
-  private ultimoGolpe = -10;
+  private manoQueToca: ManoGuitarra | null = null;
+  /** Qué dedo pisa cada nota y dónde va la mano, para toda la pieza. */
+  private planMano: PlanMano | null = null;
   /** Púa translúcida: va a la cuerda que se pulsa y la cruza en cada golpe (con la mano). */
   private pua: Mesh | null = null;
   private puaZ = 0;
@@ -369,11 +370,13 @@ export class Guitarra3D {
       })),
     );
     this.antes = Math.max(0, INTRO + RESPIRO - (lista[0]?.start ?? INTRO + RESPIRO));
+    const acordes = bajo ? [] : acordesDeGuitarra(conTraste, AFINACIONES.estandar, pulsos);
+    this.planMano = planearMano(lista, acordes);
     this.panel.setDatos({
       cuerdas,
       afinacion: bajo ? AFINACIONES.bajo : AFINACIONES.estandar,
       notas: lista,
-      acordes: bajo ? [] : acordesDeGuitarra(conTraste, AFINACIONES.estandar, pulsos),
+      acordes,
       golpes: this.golpes,
       compases: pulsos.filter((b) => b.beat === 1).map((b) => b.time),
     });
@@ -552,10 +555,9 @@ export class Guitarra3D {
   }
 
   /**
-   * Mano translúcida (como Whammy, "la mano invisible si uno la pone"): la izquierda pisando,
-   * con los dedos en garra que entran por el borde de las agudas. Sigue el traste donde se toca y
-   * baja un poco con cada nota. Modelo "Rigged hand" de Elena FF (CC BY-SA 4.0), en la pose de
-   * su animación con los dedos cerrados en garra.
+   * Mano translúcida (como Whammy, "la mano invisible si uno la pone"): la izquierda, con cada dedo
+   * doblado hasta la cuerda y el traste que pisa (`dedos3d.ts` decide el dedo, `mano3d.ts` lo mueve).
+   * Modelo "Rigged hand" de Elena FF (CC BY-SA 4.0).
    */
   async setMano(on: boolean): Promise<void> {
     this.manoPedida = on;
@@ -571,29 +573,26 @@ export class Guitarra3D {
         mixer.clipAction(clip).play();
         mixer.setTime(POSE_GARRA);
       }
-      const fantasma = (this.fantasma = new MeshStandardMaterial({
-        color: 0x9fe8ff,
-        emissive: 0x2ee6ff,
-        emissiveIntensity: 0.25,
-        roughness: 0.5,
-        transparent: true,
-        opacity: 0.4,
-        depthWrite: false,
-        side: 2,
-      }));
-      escena.traverse((o) => {
-        const m = o as Mesh;
-        if (!m.isMesh) return;
-        m.material = fantasma;
-        m.frustumCulled = false;
-      });
-      const mano = new Group();
-      mano.add(escena);
-      mano.scale.setScalar(0.11);
-      mano.rotation.y = -Math.PI / 2;
-      this.mano = mano;
-      this.scene.add(mano);
-      this.pua = this.crearPua(fantasma);
+      const vidrio = materialMano(0xbfefff);
+      vestirMano(escena, vidrio);
+      const dedos = new Group();
+      dedos.add(escena);
+      this.manoQueToca = new ManoGuitarra(dedos, vidrio);
+      this.mano = new Group();
+      this.mano.add(dedos);
+      this.scene.add(this.mano);
+      this.pua = this.crearPua(
+        new MeshStandardMaterial({
+          color: 0x9fe8ff,
+          emissive: 0x2ee6ff,
+          emissiveIntensity: 0.25,
+          roughness: 0.5,
+          transparent: true,
+          opacity: 0.4,
+          depthWrite: false,
+          side: 2,
+        }),
+      );
       this.scene.add(this.pua);
     }
     if (this.mano) this.mano.visible = this.manoPedida;
@@ -632,14 +631,12 @@ export class Guitarra3D {
   }
 
   private moverMano(t: number): void {
-    if (!this.mano?.visible) return;
-    // De frente la cámara está tan cerca que la mano tapa las notas: ahí se vuelve más tenue.
-    if (this.fantasma) this.fantasma.opacity = this.camara === 'baja' ? 0.3 : 0.16;
-    // El índice va en el traste más bajo que se pisa; el resto de los dedos cubre los siguientes.
-    const objetivo = centroTraste(Math.max(1, this.manoTraste)) + 0.048;
-    this.manoX += (objetivo - this.manoX) * this.seguir(0.12);
-    const golpe = Math.max(0, 1 - (t - this.ultimoGolpe) / 0.12);
-    this.mano.position.set(this.manoX, -0.1 - golpe * 0.004, 0.06);
+    if (!this.mano?.visible || !this.manoQueToca || !this.planMano) return;
+    this.manoQueToca.actualizar(this.planMano, t, {
+      cuerdas: this.numCuerdas,
+      anchos: this.anchos,
+      corrimiento: (i, u) => this.corrimiento(this.notas[i]!, u),
+    });
   }
 
   resize(width: number, height: number): void {
@@ -958,9 +955,8 @@ export class Guitarra3D {
   // ---------------------------------------------------------------- notas
 
   private actualizarNotas(t: number): void {
-    // Si se rebobina, los golpes guardados quedarían en el futuro y la mano y la púa se congelarían.
+    // Si se rebobina, el golpe guardado quedaría en el futuro y la púa se congelaría.
     if (this.puaGolpe > t) this.puaGolpe = -10;
-    if (this.ultimoGolpe > t) this.ultimoGolpe = -10;
     // Primera nota que todavía puede verse (búsqueda binaria por inicio).
     let lo = 0;
     let hi = this.notas.length;
@@ -976,7 +972,6 @@ export class Guitarra3D {
     const conNumero = new Set<number>();
     let tecnicaVista = false;
     let usadas = 0;
-    let pisados = Infinity;
     const actual = golpeActual(this.golpes, t);
     const ventana = this.ventanaRasgueo();
     for (let i = Math.max(0, lo - 40); i < this.notas.length && usadas < MAX_NOTAS; i++) {
@@ -1007,12 +1002,6 @@ export class Guitarra3D {
       // Con el panel el nombre de la técnica se lee ahí; sin él, uno solo a la vez.
       const nombrar = !this.verPanel && !tecnicaVista;
       if (this.tecnica(v, n, t, color, esc, nombrar)) tecnicaVista = true;
-      // La mano va con la cámara: tampoco se adelanta a la zona siguiente.
-      const aqui = falta <= 0 || Math.abs(p.x - this.foco) < 0.09;
-      if (n.traste > 0 && falta < 0.25 && n.end > t && aqui) {
-        pisados = Math.min(pisados, n.traste);
-        if (falta <= 0) this.ultimoGolpe = Math.max(this.ultimoGolpe, n.start);
-      }
       // La púa solo pulsa: los ligados, slides y taps no la mueven.
       if (falta <= 0 && n.desde === undefined && n.tecnica !== 'tap' && n.start > this.puaGolpe) {
         if (t - n.start < 0.5) {
@@ -1097,7 +1086,6 @@ export class Guitarra3D {
       const amplitud = 0.0018 + 0.0035 * Math.exp(-pasado * 4);
       this.vibrar(i + 1, suena.x, amplitud, t);
     });
-    if (Number.isFinite(pisados)) this.manoTraste = pisados;
     // Quieta donde se toca; salta cuando ya sonó la última nota de la zona.
     this.foco = focoEn(this.zonas, t) ?? this.foco;
   }
