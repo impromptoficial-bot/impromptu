@@ -18,3 +18,6 @@ justo en su traste y su cuerda.
    desde arriba: los puntos rojos tienen que caer sobre los alambres.
 
 Medido el 2026-12-20: los errores máximos fueron de 3,2 mm (Negra), 2,7 mm (Roja) y 1,2 mm (Azul).
+
+Después de `hornear.py`, correr `cuerdas.py <carpeta del modelo>` (la Negra con `--subir 0.0045`): quita las
+cuerdas del modelo y anota sus puntas y alturas; las dibuja la app. Hecho en las tres el 2026-12-22.

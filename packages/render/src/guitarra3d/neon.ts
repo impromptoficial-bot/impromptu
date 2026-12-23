@@ -17,11 +17,13 @@ uniform mat4 uAGuitarra;
 uniform float uGrosor;
 varying float vX;
 varying float vY;
+varying float vZ;
 void main() {
   vec4 mundo = modelMatrix * vec4(position, 1.0);
   vec4 g = uAGuitarra * vec4(position, 1.0);
   vX = g.x;
   vY = g.y;
+  vZ = g.z;
   // Casco invertido: la cara trasera, inflada a lo largo de la normal, asoma solo en la silueta.
   mundo.xyz += normalize(mat3(modelMatrix) * normal) * uGrosor;
   gl_Position = projectionMatrix * viewMatrix * mundo;
@@ -33,10 +35,13 @@ uniform vec3 uCian;
 uniform vec3 uMagenta;
 varying float vX;
 varying float vY;
+varying float vZ;
 void main() {
+  // Del último traste hacia la cola, y los cuernos (más anchos que el mástil) desde antes.
+  float zona = max(smoothstep(0.44, 0.54, vX), smoothstep(0.24, 0.32, vX) * smoothstep(0.036, 0.046, abs(vZ)));
   // Solo del cuerpo hacia abajo de la tapa: cuerdas, trastes y pastillas quedan encima (en la
   // Negra todo es una sola malla).
-  float cuerpo = smoothstep(0.44, 0.54, vX) * smoothstep(0.0015, -0.0015, vY) * uFuerza;
+  float cuerpo = zona * smoothstep(0.0015, -0.0015, vY) * uFuerza;
   if (cuerpo < 0.01) discard;
   vec3 color = mix(uCian, uMagenta, smoothstep(0.55, 0.95, vX));
   gl_FragColor = vec4(color * 1.8 * cuerpo, 1.0);

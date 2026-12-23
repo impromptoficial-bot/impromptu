@@ -83,7 +83,7 @@ export function VisualizerView({
     let alive = true;
     let creada: Guitarra3D | null = null;
     void import('@impromptu/render/guitarra3d').then(async ({ Guitarra3D }) => {
-      const g = await Guitarra3D.create({ width: 640, height: 360 });
+      const g = await Guitarra3D.create({ width: 640, height: 360, enVivo: true });
       if (!alive) return g.destroy();
       creada = g;
       g.canvas.className = styles.canvas ?? '';

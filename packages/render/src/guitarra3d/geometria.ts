@@ -9,15 +9,17 @@ export const TRASTES = 22;
 /** Ancho del diapasón en la cejuela y en el último traste. */
 export const ANCHO_CEJUELA = 0.043;
 export const ANCHO_FINAL = 0.057;
+/** Grueso de la cejuela (queda del lado del clavijero). */
+export const GRUESO_CEJUELA = 0.004;
 
 /** Distancia desde la cejuela hasta el traste f (0 = la cejuela). */
 export function trasteX(f: number): number {
   return ESCALA * (1 - Math.pow(2, -f / 12));
 }
 
-/** Donde se pisa el traste f: un poco antes del alambre (0 = cuerda al aire, junto a la cejuela). */
+/** Donde se pisa el traste f: un poco antes del alambre (0 = cuerda al aire, sobre la cejuela). */
 export function centroTraste(f: number): number {
-  if (f <= 0) return -0.012;
+  if (f <= 0) return -GRUESO_CEJUELA / 2;
   const a = trasteX(f - 1);
   const b = trasteX(f);
   return a + (b - a) * 0.62;

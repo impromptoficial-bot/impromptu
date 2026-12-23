@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ESCALA, anchoEn, centroTraste, cuerdaZ, posicionNota, trasteX } from './geometria';
+import {
+  ESCALA,
+  GRUESO_CEJUELA,
+  anchoEn,
+  centroTraste,
+  cuerdaZ,
+  posicionNota,
+  trasteX,
+} from './geometria';
 
 describe('medidas de la guitarra 3D (pedido 63)', () => {
   it('el traste 12 queda a la mitad de la cuerda', () => {
@@ -18,7 +26,11 @@ describe('medidas de la guitarra 3D (pedido 63)', () => {
       expect(centroTraste(f)).toBeGreaterThan(trasteX(f - 1));
       expect(centroTraste(f)).toBeLessThan(trasteX(f));
     }
-    expect(centroTraste(0)).toBeLessThan(0);
+  });
+
+  it('la cuerda al aire cae sobre la cejuela, no en el clavijero', () => {
+    expect(centroTraste(0)).toBeLessThanOrEqual(0);
+    expect(centroTraste(0)).toBeGreaterThanOrEqual(-GRUESO_CEJUELA);
   });
 
   it('las cuerdas caben en el diapasón y la 1 va del lado positivo', () => {

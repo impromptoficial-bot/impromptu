@@ -33,25 +33,31 @@ import {
   PointsMaterial,
   Sprite,
   SpriteMaterial,
+  TorusGeometry,
   Vector2,
   Vector3,
   WebGLRenderer,
-  PMREMGenerator,
+  Raycaster,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { COLOR_CUERDA } from '../instrumentos';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { alinear } from './alinear';
+import { leerRecorridos, puntoCuerda, radioCuerda, trazoCuerda, tuboCuerda } from './cuerdas';
+import type { Recorridos } from './cuerdas';
+import { estudio } from './estudio';
+import { madera as crearMadera } from './madera';
 import { desplazamientoBend, nombreTecnica, suave } from './tecnicas3d';
 import { ponerNeon } from './neon';
+import { PasoEscena } from './pasoEscena';
+import { Ritmo } from './ritmo';
 import type { Neon } from './neon';
 import {
   ANCHOS_REALES,
   ESCALA,
+  GRUESO_CEJUELA,
   MARCAS,
   TRASTES,
   anchoEn,
@@ -90,6 +96,8 @@ export interface OpcionesGuitarra3D {
   width: number;
   height: number;
   resolution?: number;
+  /** En pantalla y en tiempo real: baja la calidad si el equipo no alcanza a ir fluido. */
+  enVivo?: boolean;
 }
 
 /** Segundos que se ve una nota antes de llegar. */
@@ -98,7 +106,7 @@ const VENTANA = 2.2;
 const ALTURA_CAIDA = 0.32;
 const MAX_NOTAS = 96;
 /** Reflejo del estudio por omisión (cada modelo puede pedir otro). */
-const ENTORNO = 0.5;
+const ENTORNO = 0.9;
 /** Momento de la animación "Open/Close" de la mano con los dedos en garra (para pisar). */
 const POSE_GARRA = 1.2;
 /** Segundos que dura la intro de cámara. */
@@ -110,7 +118,7 @@ const BLANCO = new Color(0xffffff);
 const SEG_VIBRA = 48;
 
 interface NotaVisible {
-  disco: Mesh<CylinderGeometry, MeshStandardMaterial>;
+  disco: Mesh<BufferGeometry, MeshStandardMaterial>;
   numero: Sprite;
   estela: Mesh<BoxGeometry, MeshBasicMaterial>;
   anillo: Mesh<RingGeometry, MeshBasicMaterial>;
@@ -149,10 +157,13 @@ export class Guitarra3D {
   /** El modelo real elegido, ya alineado a las medidas de la escena. */
   private modelo: Object3D | null = null;
   private modeloId: ModeloGuitarra['id'] | null = null;
-  private readonly modelos = new Map<string, { obj: Object3D; anchos: Anchos }>();
+  private readonly modelos = new Map<string, ModeloListo>();
+  /** Forma de las notas: ficha para las pisadas y aro para las cuerdas al aire. */
+  private readonly ficha = new CylinderGeometry(0.0065, 0.0065, 0.003, 28);
+  private readonly aro = new TorusGeometry(0.0054, 0.0013, 12, 36).rotateX(Math.PI / 2);
   /** Ancho del mástil con el que se reparten las cuerdas (el del modelo, si hay uno). */
   private anchos: Anchos = ANCHOS_REALES;
-  private cuerdas: Mesh<CylinderGeometry, MeshStandardMaterial>[] = [];
+  private cuerdas: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
   /** Banda de vibración de cada cuerda (del traste pisado al puente). */
   private vibraciones: Mesh<BufferGeometry, MeshBasicMaterial>[] = [];
   private numCuerdas = 6;
@@ -183,7 +194,11 @@ export class Guitarra3D {
   private tAnterior = 0;
   /** Cuadros de 60 fps desde el anterior (ver `render`). */
   private pasos = 1;
+  private readonly pasoEscena: PasoEscena;
+  private ritmo: Ritmo | null = null;
   private foco = 0.25;
+  /** Por dónde van las cuerdas del modelo (vacío: rectas, como en la Sencilla). */
+  private recorridos: Recorridos = [];
   private guias: { grupo: Group; anchos: Anchos } | null = null;
 
   private constructor(opts: OpcionesGuitarra3D) {
@@ -199,10 +214,8 @@ export class Guitarra3D {
     this.scene.fog = new FogExp2(0x0d0718, 0.55);
     // Reflejos de estudio en la laca, el metal y la madera (como Whammy): sin un entorno, los
     // modelos de material realista se ven casi negros.
-    const pmrem = new PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environment = estudio(this.renderer);
     this.scene.environmentIntensity = ENTORNO;
-    pmrem.dispose();
     this.scene.add(new AmbientLight(0x7a6cff, 0.35));
     const sol = new DirectionalLight(0xfff1dd, 1.3);
     sol.position.set(0.6, 1.2, 0.8);
@@ -215,10 +228,10 @@ export class Guitarra3D {
     this.scene.add(cian);
     // Luces de borde por detrás (neón cian y magenta, como Whammy): recortan la guitarra contra el
     // espacio, sobre todo la negra, que si no se pierde en el fondo.
-    const bordeCian = new DirectionalLight(0x2ee6ff, 1.1);
+    const bordeCian = new DirectionalLight(0x2ee6ff, 0.75);
     bordeCian.position.set(-0.6, -0.3, -1);
     this.scene.add(bordeCian);
-    const bordeMagenta = new DirectionalLight(0xff4fd8, 0.8);
+    const bordeMagenta = new DirectionalLight(0xff4fd8, 0.5);
     bordeMagenta.position.set(1.2, 0.2, -0.8);
     this.scene.add(bordeMagenta);
 
@@ -228,7 +241,10 @@ export class Guitarra3D {
     ponerNeon(this.piezas, this.guitarra, this.neon);
 
     this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    // Con suavizado propio: al pasar por el brillo se perdía y los trastes salían con dientes.
+    this.pasoEscena = new PasoEscena(this.scene, this.camera);
+    this.composer.addPass(this.pasoEscena);
+    if (opts.enVivo) this.ritmo = new Ritmo();
     this.bloom = new UnrealBloomPass(new Vector2(opts.width, opts.height), 0.5, 0.35, 0.97);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
@@ -297,14 +313,26 @@ export class Guitarra3D {
     this.base = base;
     if (this.manoPedida && !this.mano) void this.setMano(true);
     const info = MODELOS_GUITARRA.find((m) => m.id === id);
-    let cargado: { obj: Object3D; anchos: Anchos } | null = null;
+    let cargado: ModeloListo | null = null;
     if (info) {
       cargado = this.modelos.get(info.id) ?? null;
       if (!cargado) {
         const gltf = await new GLTFLoader().loadAsync(
           `${base}${info.id}/${info.archivo ?? 'guitarra.gltf'}`,
         );
-        cargado = this.alinearModelo(gltf.scene, info);
+        const { obj, anchos } = this.alinearModelo(gltf.scene, info);
+        cargado = { obj, anchos, recorridos: leerRecorridos(obj) };
+        if (info.marcas !== undefined) ponerMarcas(obj, anchos, info.marcas);
+        if (info.sinCejuela) ponerCejuela(obj, anchos, cargado.recorridos);
+        if (info.poste) {
+          const poste = new Mesh(
+            new CylinderGeometry(0.0068, 0.0068, 0.0042, 28),
+            new MeshStandardMaterial({ color: 0xb4b4ba, metalness: 0.6, roughness: 0.45 }),
+          );
+          poste.position.set(...info.poste);
+          poste.rotation.z = 0.12; // la pala va inclinada hacia atrás
+          obj.add(poste);
+        }
         ponerNeon(cargado.obj, this.guitarra, this.neon);
         this.modelos.set(info.id, cargado);
       }
@@ -318,6 +346,7 @@ export class Guitarra3D {
     this.piezas.visible = !nuevo;
     this.scene.environmentIntensity = info?.entorno ?? ENTORNO;
     this.anchos = cargado?.anchos ?? ANCHOS_REALES;
+    this.recorridos = cargado?.recorridos ?? [];
     this.construirCuerdas();
   }
 
@@ -337,6 +366,17 @@ export class Guitarra3D {
         const std = mat as MeshStandardMaterial;
         if (std.isMeshStandardMaterial && std.roughnessMap && std.roughness < 0.05)
           std.roughness = 1;
+        // El metal pulido como espejo (las clavijas de la Azul, en su textura) concentra la luz en un
+        // punto que el brillo convierte en estrella: se le pone un piso a la rugosidad, más alto en
+        // el metal (de cerca, una paleta plana de cara a la luz deslumbraba entera).
+        if (std.isMeshStandardMaterial && std.roughnessMap)
+          std.onBeforeCompile = (sh) => {
+            sh.fragmentShader = sh.fragmentShader.replace(
+              '#include <metalnessmap_fragment>',
+              '#include <metalnessmap_fragment>\n' +
+                'roughnessFactor = max(roughnessFactor, mix(0.24, 0.42, metalnessFactor));',
+            );
+          };
       }
     });
     escena.updateMatrixWorld(true);
@@ -539,11 +579,15 @@ export class Guitarra3D {
     this.moverMano(t);
     this.moverPua(t);
     this.colocarCamara(t);
+    if (this.ritmo) this.pasoEscena.suavizado = this.ritmo.suavizado(t, performance.now());
     this.composer.render();
   }
 
   destroy(): void {
+    this.pasoEscena.dispose();
     this.composer.dispose();
+    this.ficha.dispose();
+    this.aro.dispose();
     this.scene.environment?.dispose();
     this.renderer.dispose();
     for (const tex of this.texturasNumero.values()) tex.dispose();
@@ -559,7 +603,7 @@ export class Guitarra3D {
     this.guitarra.add(this.piezas);
     if (this.modelo) this.guitarra.add(this.modelo);
     const fin = trasteX(TRASTES) + 0.01;
-    const madera = new MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.55 });
+    const madera = crearMadera(0x8f5c36, 0x4a2a16);
     const diapason = new Mesh(new BoxGeometry(fin + 0.012, 0.006, ANCHO_MEDIO), madera);
     diapason.position.set(fin / 2 - 0.006, -0.003, 0);
     this.piezas.add(diapason);
@@ -696,23 +740,22 @@ export class Guitarra3D {
     }
     this.vibraciones = [];
     for (let s = 1; s <= this.numCuerdas; s++) {
-      const grosor = 0.00045 + s * 0.00012 * (this.numCuerdas === 4 ? 1.6 : 1);
       const color = new Color(COLOR_CUERDA[s - 1] ?? '#ffffff');
-      const geo = new CylinderGeometry(grosor, grosor, ESCALA, 8, 32);
-      geo.rotateZ(Math.PI / 2);
-      const mat = new MeshStandardMaterial({
-        color: 0xd8d4cc,
-        metalness: 0.85,
-        roughness: 0.3,
-        emissive: color,
-        emissiveIntensity: 0,
-      });
-      const cuerda = new Mesh(geo, mat);
-      // Sigue el ancho del diapasón: se abre hacia el puente.
-      const z0 = cuerdaZ(s, this.numCuerdas, 0, this.anchos);
-      const z1 = cuerdaZ(s, this.numCuerdas, ESCALA, this.anchos);
-      cuerda.position.set(ESCALA / 2, 0.004, (z0 + z1) / 2);
-      cuerda.rotation.y = -Math.atan2(z1 - z0, ESCALA);
+      // Acero las agudas; las graves van entorchadas en níquel: más oscuras, cálidas y mates.
+      const entorchada = this.numCuerdas === 4 || s > 3;
+      const cuerda = new Mesh(
+        tuboCuerda(
+          trazoCuerda(s, this.numCuerdas, this.anchos, this.recorridos),
+          radioCuerda(s, this.numCuerdas),
+        ),
+        new MeshStandardMaterial({
+          color: entorchada ? 0xb5aa98 : 0xd9dadd,
+          metalness: 1,
+          roughness: entorchada ? 0.42 : 0.24,
+          emissive: color,
+          emissiveIntensity: 0,
+        }),
+      );
       this.guitarra.add(cuerda);
       this.cuerdas.push(cuerda);
       // La vibración: una cinta del color de la cuerda, ancha en el centro del tramo que suena y
@@ -730,9 +773,10 @@ export class Guitarra3D {
         new MeshBasicMaterial({
           color,
           transparent: true,
-          opacity: 0.55,
+          // Mezcla normal y no suma de luz: sumada sobre el arce claro, la cuerda se quemaba en
+          // blanco y se perdía su color.
+          opacity: 0.5,
           depthWrite: false,
-          blending: AdditiveBlending,
           side: 2,
         }),
       );
@@ -754,10 +798,10 @@ export class Guitarra3D {
     for (let k = 0; k < SEG_VIBRA; k++) {
       const u = k / (SEG_VIBRA - 1);
       const x = x0 + u * largo;
-      const z = cuerdaZ(s, this.numCuerdas, x, this.anchos);
+      const { y, z } = puntoCuerda(s, x, this.numCuerdas, this.anchos, this.recorridos);
       const medio = Math.sin(Math.PI * u) * amplitud * osc;
-      pos.setXYZ(k * 2, x, 0.0046, z - medio);
-      pos.setXYZ(k * 2 + 1, x, 0.0046, z + medio);
+      pos.setXYZ(k * 2, x, y + 0.0004, z - medio);
+      pos.setXYZ(k * 2 + 1, x, y + 0.0004, z + medio);
     }
     pos.needsUpdate = true;
     vibra.visible = true;
@@ -779,8 +823,8 @@ export class Guitarra3D {
     }
     // Cuerda que suena → desde dónde vibra (traste pisado) y cuándo empezó.
     const sonando = new Map<number, { x: number; desde: number }>();
-    // Con la cámara baja (lejos, como en Whammy) las notas se ven más grandes para que se lean.
-    const esc = this.camara === 'baja' ? 1.5 : 1;
+    // La cámara baja mira de más lejos que las otras: sus fichas van un poco más grandes.
+    const esc = this.camara === 'baja' ? 1.1 : 1;
     let usadas = 0;
     let pisados = Infinity;
     let suma = 0;
@@ -792,6 +836,8 @@ export class Guitarra3D {
       const p = posicionNota(n.cuerda, n.traste, this.numCuerdas, this.anchos);
       const v = this.nota(usadas++);
       v.disco.scale.setScalar(esc);
+      // Al aire no se pisa nada: un aro sobre la cejuela, no una ficha dentro de un traste.
+      v.disco.geometry = n.traste > 0 ? this.ficha : this.aro;
       v.numero.scale.set(0.012 * esc, 0.012 * esc, 1);
       const color = new Color(COLOR_CUERDA[n.cuerda - 1] ?? '#ffffff');
       const falta = n.start - t;
@@ -846,7 +892,7 @@ export class Guitarra3D {
         v.disco.position.set(p.x + corrido.x, 0.006, p.z + corrido.z);
         v.disco.material.color.copy(color);
         v.disco.material.emissive.copy(color);
-        v.disco.material.emissiveIntensity = 0.55 * apaga;
+        v.disco.material.emissiveIntensity = 0.38 * apaga;
         v.disco.visible = apaga > 0;
         v.numero.position.set(p.x + corrido.x, 0.006 + 0.012 * esc, p.z + corrido.z);
         v.numero.material.map = this.texturaNumero(n.traste);
@@ -874,10 +920,7 @@ export class Guitarra3D {
     // Las cuerdas que suenan se encienden y tiemblan.
     this.cuerdas.forEach((c, i) => {
       const suena = sonando.get(i + 1);
-      c.material.emissiveIntensity = suena ? 0.8 : 0;
-      c.material.opacity = suena || !this.modelo ? 1 : 0;
-      c.visible = c.material.opacity > 0;
-      c.position.y = 0.004;
+      c.material.emissiveIntensity = suena ? 0.9 : 0;
       const vibra = this.vibraciones[i];
       if (!suena) {
         if (vibra) vibra.visible = false;
@@ -897,7 +940,7 @@ export class Guitarra3D {
     let v = this.visibles[i];
     if (!v) {
       const disco = new Mesh(
-        new CylinderGeometry(0.0065, 0.0065, 0.003, 28),
+        this.ficha,
         new MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, roughness: 0.3 }),
       );
       const numero = new Sprite(new SpriteMaterial({ depthTest: false, transparent: true }));
@@ -1080,14 +1123,14 @@ export class Guitarra3D {
     const mira = new Vector3(f, 0, 0);
     if (this.camara === 'baja') {
       // El mismo ángulo de las capturas de Whammy que mandó Jacobo (2026-12-20): cámara alta detrás
-      // del puente, corrida hacia las cuerdas graves, mirando a lo largo del mástil. Abajo, el cuerpo
-      // y las pastillas; el mástil sube en diagonal y el clavijero queda fuera de cuadro. Fija.
-      // Como en Whammy, la cámara sigue a la mano: el mismo ángulo, desplazado a lo largo del
-      // mástil hasta donde suenan las notas (con notas en los primeros trastes baja al clavijero).
-      // Con notas en los primeros trastes baja hasta el clavijero para que se vean caer.
-      const x = Math.min(0.515, Math.max(0.1, f + 0.12));
-      this.camera.position.set(x + 0.505, 0.66, -0.09);
-      mira.set(x, 0, -0.02);
+      // del puente, corrida hacia las cuerdas graves, mirando a lo largo del mástil. Sigue a la
+      // mano y se queda cerca, para que se lean los números ("está muy lejos", 2026-12-22): la
+      // zona donde se toca va hacia la mitad y encima queda lugar para ver caer las notas.
+      const x = Math.min(0.515, f);
+      const cerca = this.camera.aspect < 1 ? 0.6 : 0.5;
+      const alto = 0.04;
+      this.camera.position.set(x + 0.505 * cerca, alto + 0.66 * cerca, -0.02 - 0.07 * cerca);
+      mira.set(x, alto, -0.02 * cerca);
     } else if (this.camara === 'frente') {
       this.camera.position.set(f + 0.02, 0.2, 0.22);
     } else {
@@ -1157,21 +1200,18 @@ function pintarPorForma(raiz: Object3D, colorCuerpo: number): void {
     clearcoat: 1,
     clearcoatRoughness: 0.08,
   });
-  const diapason = new MeshStandardMaterial({ color: 0x2b1a12, roughness: 0.7 });
-  const arce = new MeshStandardMaterial({ color: 0xc9925a, roughness: 0.5 });
-  // Metal con poco reflejo del estudio: con el normal, trastes y cuerdas encandilaban de frente.
+  const diapason = crearMadera(0x3a2418, 0x1a0e08, 0);
+  const arce = crearMadera(0xd19a5e, 0x9a6232);
   const cromo = new MeshStandardMaterial({
-    color: 0xb9b6b0,
-    metalness: 0.95,
-    roughness: 0.45,
-    envMapIntensity: 0.35,
+    color: 0xcfcfd2,
+    metalness: 1,
+    roughness: 0.22,
   });
   const negro = new MeshStandardMaterial({ color: 0x141414, roughness: 0.45 });
   const niquel = new MeshStandardMaterial({
     color: 0x8f8b84,
-    metalness: 0.9,
-    roughness: 0.6,
-    envMapIntensity: 0.3,
+    metalness: 1,
+    roughness: 0.4,
   });
   const caja = new Box3();
   const tam = new Vector3();
@@ -1193,6 +1233,52 @@ function pintarPorForma(raiz: Object3D, colorCuerpo: number): void {
     else if (tam.z > 0.03 && tam.x < 0.035 && tam.y < 0.03) m.material = negro;
     else m.material = cromo;
   });
+}
+
+/** Una guitarra ya cargada y acomodada. */
+interface ModeloListo {
+  obj: Object3D;
+  anchos: Anchos;
+  recorridos: Recorridos;
+}
+
+/**
+ * Pone la cejuela de hueso al modelo que no la trae. Sin ella no se ve dónde termina el diapasón y
+ * las notas del primer traste parecen caer en el clavijero (Jacobo, 2026-12-22).
+ */
+function ponerCejuela(raiz: Object3D, anchos: Anchos, recorridos: Recorridos): void {
+  // Las cuerdas se apoyan en ella: el borde de arriba queda a la altura de su centro.
+  const alto = Math.max(...[1, 6].map((s) => puntoCuerda(s, 0, 6, anchos, recorridos).y));
+  const fondo = -0.003;
+  const cejuela = new Mesh(
+    new BoxGeometry(GRUESO_CEJUELA, alto - fondo, anchos[0]),
+    new MeshStandardMaterial({ color: 0xf2ead8, roughness: 0.45 }),
+  );
+  // Del lado del clavijero: su cara de adelante es donde empieza a medirse la cuerda.
+  cejuela.position.set(-GRUESO_CEJUELA / 2, (alto + fondo) / 2, 0);
+  raiz.add(cejuela);
+}
+
+/** Puntos de posición en el diapasón (3, 5, 7…), apoyados en su superficie, si el modelo no trae. */
+function ponerMarcas(raiz: Object3D, anchos: Anchos, color: number): void {
+  raiz.updateMatrixWorld(true);
+  const material = new MeshStandardMaterial({ color, roughness: 0.3 });
+  const disco = new CylinderGeometry(0.003, 0.003, 0.0006, 28);
+  const rayo = new Raycaster();
+  const marcas = new Group();
+  for (const f of MARCAS) {
+    const x = (trasteX(f - 1) + trasteX(f)) / 2;
+    const lado = anchoEn(x, anchos) * 0.25;
+    for (const z of f === 12 ? [lado, -lado] : [0]) {
+      rayo.set(new Vector3(x, 0.03, z), new Vector3(0, -1, 0));
+      const toca = rayo.intersectObject(raiz, true).find((i) => visibleHastaArriba(i.object));
+      if (!toca) continue;
+      const marca = new Mesh(disco, material);
+      marca.position.copy(toca.point);
+      marcas.add(marca);
+    }
+  }
+  raiz.add(marcas);
 }
 
 function visibleHastaArriba(o: Object3D): boolean {
