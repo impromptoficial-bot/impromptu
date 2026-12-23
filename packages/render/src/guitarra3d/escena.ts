@@ -56,6 +56,7 @@ import { rasgueos } from '../rasgueo';
 import { destacado, golpeActual, marcarRepetidos } from './rasgueos3d';
 import type { Rasgueo3D } from './rasgueos3d';
 import { PanelAcordes, lugarPanel } from './panel';
+import { presencia } from './presencia';
 import { focoEn, zonasCamara } from './zonas';
 import type { ZonaCamara } from './zonas';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -130,6 +131,8 @@ const INTRO = 3.2;
 const RESPIRO = 1.4;
 /** Desde aquí (s antes de sonar) una nota que cae crece y muestra su número. */
 const CERCA = 1;
+/** Desde aquí una nota lleva número aunque otra de su cuerda llegue antes (0-1-0 rápido). */
+const YA_VIENE = 0.4;
 /** Puntos a lo largo de la cinta de una técnica. */
 const SEG_CINTA = 24;
 const BLANCO = new Color(0xffffff);
@@ -163,6 +166,10 @@ interface NotaCuerda {
   llega?: number;
   /** Golpe de rasgueo al que pertenece (índice en `golpes`). */
   golpe?: number;
+  /** Técnicas y acordes: la ficha se queda mientras suenan; las sueltas se van pronto. */
+  fija: boolean;
+  /** La nota que sigue en la misma cuerda (le quita el lugar a esta). */
+  siguiente?: NotaCuerda;
 }
 
 export class Guitarra3D {
@@ -328,6 +335,7 @@ export class Guitarra3D {
         end: n.end,
         cuerda: n.string,
         traste: n.fret,
+        fija: n.tecnica !== undefined || golpeDe.has(n.id),
         ...(n.tecnica ? { tecnica: n.tecnica } : {}),
         ...(n.bend !== undefined ? { bend: n.bend } : {}),
         ...(golpeDe.has(n.id) ? { golpe: golpeDe.get(n.id)! } : {}),
@@ -338,11 +346,13 @@ export class Guitarra3D {
     const ultima = new Map<number, NotaCuerda>();
     for (const n of lista) {
       const previa = ultima.get(n.cuerda);
+      if (previa) previa.siguiente = n;
       if (previa && n.tecnica && n.tecnica !== 'bend' && n.tecnica !== 'tap') {
         n.desde = previa.traste;
         if (n.tecnica.startsWith('slide')) {
           previa.hacia = n.traste;
           previa.llega = n.start;
+          previa.fija = true;
         }
       }
       ultima.set(n.cuerda, n);
@@ -980,7 +990,10 @@ export class Guitarra3D {
       const tamano = grande ? esc * (0.6 + 0.4 * llega) : esc * 0.5;
       const proxima = falta > 0 && falta < CERCA && !conNumero.has(n.cuerda);
       if (proxima && grande) conNumero.add(n.cuerda);
-      v.disco.scale.setScalar(tamano);
+      const visto = falta > 0 ? 1 : presencia({ ...n, desliza: n.hacia !== undefined }, t);
+      // Al irse se encoge: la ficha es opaca y taparía a la que llega.
+      v.disco.scale.setScalar(tamano * Math.max(0.01, visto));
+      v.numero.material.opacity = visto;
       // Al aire no se pisa nada: un aro sobre la cejuela, no una ficha dentro de un traste.
       v.disco.geometry = n.traste > 0 ? this.ficha : this.aro;
       v.numero.scale.set(0.0092 * esc, 0.0092 * esc, 1);
@@ -1014,7 +1027,7 @@ export class Guitarra3D {
         v.numero.position.set(p.x, y + 0.0015, p.z);
         v.numero.material.color.copy(color);
         v.numero.material.map = this.texturaNumero(n.traste);
-        v.numero.visible = grande && proxima;
+        v.numero.visible = grande && (proxima || falta < YA_VIENE);
         // Estela de luz hacia arriba.
         const largo = Math.min(0.035, ALTURA_CAIDA - (y - 0.006));
         v.estela.scale.set(1, Math.max(0.001, largo) / 0.1, 1);
@@ -1037,27 +1050,26 @@ export class Guitarra3D {
           if (!previa || previa.desde < n.start)
             sonando.set(n.cuerda, { x: n.traste > 0 ? trasteX(n.traste) : 0, desde: n.start });
         }
-        const apaga = vive ? 1 : Math.max(0, 1 - (t - n.end) / 0.3);
         const corrido = this.corrimiento(n, t);
         v.disco.position.set(p.x + corrido.x, 0.006, p.z + corrido.z);
         v.disco.material.color.copy(color);
         v.disco.material.emissive.copy(color);
-        v.disco.material.emissiveIntensity = 0.38 * apaga;
-        v.disco.visible = apaga > 0;
+        v.disco.material.emissiveIntensity = 0.38;
+        v.disco.visible = visto > 0;
         v.numero.position.set(p.x + corrido.x, 0.0075, p.z + corrido.z);
         v.numero.material.color.copy(color);
         v.numero.material.map = this.texturaNumero(n.traste);
-        v.numero.visible = grande && apaga > 0;
+        v.numero.visible = grande && visto > 0;
         v.estela.visible = false;
         const onda = Math.min(1, (t - n.start) / 0.35);
         // Un ligado (hammer, pull) o un slide no se pulsa con la púa: no hay golpe.
         const sinGolpe = n.desde !== undefined;
-        v.anillo.visible = onda < 1 && !sinGolpe;
+        v.anillo.visible = onda < 1 && visto > 0 && !sinGolpe;
         v.anillo.position.set(p.x, 0.0035, p.z);
         v.anillo.scale.setScalar((1 + onda * (n.tecnica === 'tap' ? 2.4 : 1.4)) * esc);
         v.anillo.material.color.copy(n.tecnica === 'tap' ? BLANCO : color);
         // Seis ondas a la vez taparían el acorde: en un rasgueo van tenues.
-        v.anillo.material.opacity = (n.golpe === undefined ? 0.9 : 0.35) * (1 - onda);
+        v.anillo.material.opacity = (n.golpe === undefined ? 0.9 : 0.35) * (1 - onda) * visto;
       }
     }
     for (let i = usadas; i < this.visibles.length; i++) {
