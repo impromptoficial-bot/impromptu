@@ -35,6 +35,7 @@ test('batería: golpes como gemas que no se pegan', async ({ page }, info) => {
   test.setTimeout(240_000);
   await page.goto('/estudio');
   // El pulso del tempo en la esquina (pedido 18), con la opción de que suene.
+  await page.getByRole('button', { name: /^Guías y pulso/ }).click();
   await page.getByRole('switch', { name: 'Pulso en una esquina' }).click();
   await expect(page.getByRole('switch', { name: 'Que suene el pulso' })).toBeVisible();
   await abrirPrueba(page, /rock/, /Batería/);
@@ -66,6 +67,7 @@ test('calidad del piano: elegir Alta baja más capas (pedido 33)', async ({ page
     if (m) pedidas.add(m[1]!);
   });
   await page.goto('/estudio?instrumento=piano');
+  await page.getByRole('button', { name: /^Sonido del piano/ }).click();
   const calidad = page.getByRole('radiogroup', { name: 'Calidad del piano' });
   await calidad.getByRole('radio', { name: 'Alta' }).click();
   await expect(page.getByText(/8 capas de fuerza|Descargando el piano/)).toBeVisible();
@@ -85,6 +87,7 @@ test('sonido del piano: sin el piano estudio publicado, suena el ligero (pedido 
     if (/\/audio\/[A-Za-z]+\d+v\d+\.mp3$/.test(r.url())) mp3++;
   });
   await page.goto('/estudio?instrumento=piano');
+  await page.getByRole('button', { name: /^Sonido del piano/ }).click();
   const sonido = page.getByRole('radiogroup', { name: 'Sonido del piano' });
   await expect(sonido.getByRole('radio', { name: 'Estudio (FLAC)' })).toBeChecked();
   await expect(page.getByText(/todavía no está publicado/)).toBeVisible({ timeout: 60_000 });
@@ -181,6 +184,7 @@ test('piano con acabado de calidad: notas redondeadas, teclado realista, humo (p
   await momento(1200);
   await page.screenshot({ path: 'test-results/capturas/fase11-piano-arriba.png' });
   // Pedido 64: los ocho estilos con volumen que aprobó Jacobo; Vidrio es el de por defecto.
+  await page.getByRole('button', { name: /^Notas/ }).click();
   const estilos = page.getByRole('radiogroup', { name: 'Estilo de las notas' });
   await expect(estilos.getByRole('radio', { name: 'Vidrio', exact: true })).toBeChecked();
   const lienzo = page.getByLabel('Visualizador de notas');
@@ -200,8 +204,11 @@ test('piano con acabado de calidad: notas redondeadas, teclado realista, humo (p
   }
   // "Claro" pone su fondo gris; al volver a otro estilo regresa el tema Ámbar.
   await estilos.getByRole('radio', { name: 'Claro', exact: true }).click();
-  await expect(page.getByRole('radio', { name: 'Claro', exact: true }).first()).toBeChecked();
+  await page.getByRole('button', { name: /^Pantalla y tema/ }).click();
+  const temas = page.getByRole('radiogroup', { name: 'Tema' });
+  await expect(temas.getByRole('radio', { name: 'Claro', exact: true })).toBeChecked();
   await estilos.getByRole('radio', { name: 'Satín' }).click();
+  await expect(temas.getByRole('radio', { name: 'Ámbar', exact: true })).toBeChecked();
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'test-results/capturas/fase11-piano-satin.png' });
   // Colores listos: "Hielo" (azul y blanco) con Cristal.

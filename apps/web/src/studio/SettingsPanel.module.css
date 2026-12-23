@@ -1,3 +1,99 @@
+/* Menú por secciones: cabecera con lo elegido y contenido que se abre debajo. */
+.secciones {
+  display: flex;
+  flex-direction: column;
+}
+
+.seccion {
+  border-bottom: 1px solid var(--linea);
+}
+
+.secciones .titulo {
+  margin: 0;
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--e-2) 0;
+  border: 0;
+  background: none;
+  color: var(--chasis);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cabecera:focus-visible {
+  outline: 2px solid var(--ambar);
+  outline-offset: 2px;
+}
+
+.textos {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nombre {
+  font: 500 15px/1.3 var(--fuente-texto);
+}
+
+.resumen {
+  overflow: hidden;
+  color: var(--gris-texto);
+  font: 400 13px/1.3 var(--fuente-texto);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flecha {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--gris-texto);
+  stroke-width: 1.5;
+  transition: transform 120ms ease-out;
+}
+
+.cabecera:hover .flecha {
+  color: var(--chasis);
+}
+
+.cabecera[aria-expanded='true'] .flecha {
+  transform: rotate(180deg);
+}
+
+.cuerpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--e-4);
+  padding: var(--e-1) 0 var(--e-5);
+}
+
+.cuerpo p {
+  margin: 0;
+}
+
+/* Los interruptores ya traen su alto para tocarlos: sin sumarles la separación entera. */
+.cuerpo > div:has(> [role='switch']) {
+  margin-block: calc(-1 * var(--e-2));
+}
+
+.opciones {
+  display: grid;
+  gap: var(--e-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flecha {
+    transition: none;
+  }
+}
+
 .colores {
   display: grid;
   gap: var(--e-2);
@@ -23,7 +119,7 @@
 
 /* Título visible de un grupo de opciones (el nombre accesible lo da el radiogroup). */
 .rotulo {
-  margin: var(--e-3) 0 0;
+  margin: 0;
   color: var(--chasis);
   font-size: 14px;
 }

@@ -1,10 +1,11 @@
 import type { PedalKind } from '@impromptu/core';
 import { PALETAS, THEMES, instrumentoDe, paletaDe } from '@impromptu/render';
-import { Button, Chips, Slider, Switch } from '@impromptu/ui';
+import { Button, Slider, Switch } from '@impromptu/ui';
 import type { Instrument } from '@impromptu/core';
-import { useAudio } from './audio';
 import { autoAssign } from './edit';
 import { ColorField } from './ColorField';
+import { Opciones, Seccion } from './SeccionAjustes';
+import { CalidadDelPiano, PanelSustain, useResumenPiano } from './SonidoPiano';
 import { useStudio } from './store';
 import type { KeyboardMode } from './store';
 import styles from './SettingsPanel.module.css';
@@ -110,14 +111,6 @@ const KEYBOARDS = [
   { value: '88', label: '88' },
 ] as const;
 
-/** Sustain de panel (s): para quien no tiene pedal. Ver Piano.panelSustain. */
-const PANEL_SUSTAIN = [
-  { value: '0', label: 'Apagado' },
-  { value: '1', label: 'Corto' },
-  { value: '2.5', label: 'Medio' },
-  { value: '4', label: 'Largo' },
-] as const;
-
 const NOTE_STYLES = [
   // Pedido 64: los ocho aprobados por Jacobo (con volumen, como SeeMusic y Rousseau).
   { value: 'vidrio', label: 'Vidrio' },
@@ -159,7 +152,10 @@ const PEDALS: { kind: PedalKind; label: string }[] = [
   { kind: 'soft', label: 'Una corda' },
 ];
 
-/** Ajustes del visualizador: tema, colores, teclado, efectos y pedales visibles. */
+/**
+ * Ajustes del visualizador, en secciones que se abren y se cierran. Primero el instrumento, luego
+ * cómo se ven las notas y al final el sonido; solo aparece lo que hace algo en la vista elegida.
+ */
 export function SettingsPanel() {
   const settings = useStudio((s) => s.settings);
   const keyboard = useStudio((s) => s.keyboard);
@@ -170,6 +166,7 @@ export function SettingsPanel() {
   const piano = instrumento === 'piano';
   const guitarra = useStudio((s) => s.guitarra);
   const sensibilidad = useStudio((s) => s.sensibilidadBateria);
+  const sonidoPiano = useResumenPiano();
   const { setSettings, setKeyboard } = useStudio.getState();
 
   const setEffect = (patch: Partial<typeof settings.effects>) =>
@@ -191,414 +188,28 @@ export function SettingsPanel() {
       },
     });
 
-  return (
+  /** Nombre visible de la opción elegida, para los resúmenes. */
+  const nombre = <T extends string>(lista: readonly { value: T; label: string }[], v: T) =>
+    lista.find((o) => o.value === v)?.label ?? '';
+  const deCuerdas = instrumento === 'guitar' || instrumento === 'bass';
+  // La guitarra en 3D tiene su propio escenario: no usa plantilla, tema, estilo de notas ni guías.
+  const en3d = deCuerdas && settings.show.vista3d === true;
+  const kit = instrumento === 'drums' && settings.show.drumView === 'kit';
+  const estilo = settings.estilo;
+  const particulas = estilo?.particulas ?? 'ambas';
+  const modoColor = estilo?.colorUnico ? 'uno' : (estilo?.colorModo ?? 'mano');
+  const lista = (...partes: (string | false | undefined)[]) => partes.filter(Boolean).join(' · ');
+  const setShow = (patch: Partial<typeof settings.show>) =>
+    setSettings({ show: { ...settings.show, ...patch } });
+
+  // Lo de abajo de la pantalla: va con el instrumento (teclado, mástil o parches).
+  const parteDeAbajo = (
     <>
-      <h2 className="ui-etiqueta">Plantilla</h2>
-      <Chips
-        label="Plantilla"
-        options={LAYOUTS}
-        value={settings.layout}
-        onChange={(layout) =>
-          setSettings({
-            layout,
-            ...(layout === 'background' && !settings.background
-              ? { background: { kind: 'video' as const, value: '' } }
-              : {}),
-          })
-        }
-      />
-      {settings.layout !== 'visualizer' && settings.background?.kind !== 'color' && (
-        <Slider
-          label="Opacidad del video"
-          max={100}
-          value={settings.estilo?.videoOpacidad ?? 100}
-          onChange={(videoOpacidad) => setEstilo({ videoOpacidad })}
-          format={(v) => `${v} %`}
-        />
-      )}
-      {settings.layout === 'background' && (
-        <>
-          <Chips
-            label="Fondo"
-            options={BACKGROUNDS}
-            value={(settings.background?.kind ?? 'video') as 'video' | 'blur' | 'color'}
-            onChange={(kind) =>
-              setSettings({
-                background: { kind, value: kind === 'color' ? '#1C1C1A' : '' },
-              })
-            }
-          />
-          {settings.background?.kind === 'color' && (
-            <div className={styles.colores}>
-              <ColorField
-                label="Color de fondo"
-                value={settings.background.value || '#1C1C1A'}
-                onChange={(value) => setSettings({ background: { kind: 'color', value } })}
-              />
-            </div>
-          )}
-        </>
-      )}
-
-      <h2 className="ui-etiqueta">Tema</h2>
-      <Chips
-        label="Tema"
-        options={Object.values(THEMES).map((t) => ({ value: t.id, label: t.name }))}
-        value={settings.themeId}
-        onChange={(themeId) => {
-          const theme = THEMES[themeId];
-          setSettings({ themeId, ...(theme ? { colors: { ...theme.notes } } : {}) });
-        }}
-      />
-
-      {(instrumento === 'guitar' || instrumento === 'bass') && (
-        <>
-          <h2 className="ui-etiqueta">{instrumento === 'bass' ? 'Bajo' : 'Guitarra'}</h2>
-          <p className="ui-secundario">
-            Cada nota cae sobre el traste y la cuerda donde se pisa, con el color de su cuerda y el
-            número de traste.
-          </p>
-          {/* Pedido 63 (como Whammy): la guitarra en 3D, con su cámara. */}
-          <Switch
-            label="Guitarra en 3D"
-            checked={settings.show.vista3d === true}
-            onChange={(vista3d) => setSettings({ show: { ...settings.show, vista3d } })}
-          />
-          {settings.show.vista3d === true && (
-            <Chips
-              label="Guitarra"
-              options={MODELOS_3D}
-              value={settings.show.modelo3d ?? 'renend'}
-              onChange={(modelo3d) => setSettings({ show: { ...settings.show, modelo3d } })}
-            />
-          )}
-          {settings.show.vista3d === true && (
-            <Chips
-              label="Cámara"
-              options={CAMARAS_3D}
-              value={settings.show.camara3d ?? 'baja'}
-              onChange={(camara3d) => setSettings({ show: { ...settings.show, camara3d } })}
-            />
-          )}
-          {settings.show.vista3d === true && (
-            <Switch
-              label="Intro de cámara"
-              checked={settings.show.intro3d !== false}
-              onChange={(intro3d) => setSettings({ show: { ...settings.show, intro3d } })}
-            />
-          )}
-          {settings.show.vista3d === true && (
-            <Switch
-              label="Mano translúcida"
-              checked={settings.show.mano3d === true}
-              onChange={(mano3d) => setSettings({ show: { ...settings.show, mano3d } })}
-            />
-          )}
-          {settings.show.vista3d === true && (
-            <Switch
-              label="Borde de neón"
-              checked={settings.show.neon3d !== false}
-              onChange={(neon3d) => setSettings({ show: { ...settings.show, neon3d } })}
-            />
-          )}
-          {/* Pedido 63: las notas vienen desde lejos, como por un mástil que se aleja. */}
-          <Switch
-            label="Mástil en perspectiva"
-            checked={settings.show.perspectiva !== false}
-            onChange={(perspectiva) => setSettings({ show: { ...settings.show, perspectiva } })}
-          />
-          {instrumento === 'guitar' && (
-            <Switch
-              label="Flechas de rasgueo"
-              checked={settings.show.strums !== false}
-              onChange={(strums) => setSettings({ show: { ...settings.show, strums } })}
-            />
-          )}
-          {instrumento === 'guitar' && (
-            <>
-              <Chips
-                label="Sonido de la guitarra"
-                options={TIMBRES}
-                value={guitarra.timbre}
-                onChange={(timbre) => useStudio.getState().setGuitarra({ timbre })}
-              />
-              <Chips
-                label="Afinación"
-                options={AFINACIONES_UI}
-                value={guitarra.afinacion}
-                onChange={(afinacion) => useStudio.getState().setGuitarra({ afinacion })}
-              />
-            </>
-          )}
-        </>
-      )}
-      {instrumento === 'drums' && (
-        <>
-          <h2 className="ui-etiqueta">Batería</h2>
-          <p className="ui-secundario">
-            {settings.show.drumView === 'kit'
-              ? 'Cada pieza está donde va en una batería: los golpes bajan hasta ella.'
-              : 'Cada pieza tiene su carril y su color: los golpes caen sobre su parche.'}
-          </p>
-          <Chips
-            label="Vista de la batería"
-            options={VISTAS_BATERIA}
-            value={settings.show.drumView ?? 'carriles'}
-            onChange={(drumView) => setSettings({ show: { ...settings.show, drumView } })}
-          />
-          {/* Pedido 40: con qué se toca cada golpe (D derecha, I izquierda, P pie). */}
-          <Switch
-            label="Baquetas (R, L)"
-            checked={settings.show.sticking !== false}
-            onChange={(sticking) => setSettings({ show: { ...settings.show, sticking } })}
-          />
-          <span className="ui-secundario">Sensibilidad del micrófono</span>
-          <Chips
-            label="Sensibilidad del micrófono"
-            options={SENSIBILIDAD}
-            value={String(sensibilidad) as '0.6' | '1' | '1.4'}
-            onChange={(v) => useStudio.getState().setSensibilidadBateria(Number(v))}
-          />
-        </>
-      )}
-      {piano && (
-        <>
-          <h2 className="ui-etiqueta">Notas</h2>
-          {/* Colores listos para elegir: cambian las dos manos juntas. */}
-          <div className={styles.paletas} role="group" aria-label="Colores listos">
-            {PALETAS.map((p) => {
-              const activa = !settings.estilo?.colorUnico && paletaDe(settings.colors)?.id === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={styles.paleta}
-                  aria-pressed={activa}
-                  onClick={() => {
-                    const actual = useStudio.getState().settings;
-                    setSettings({
-                      colors: { ...actual.colors, right: p.right, left: p.left },
-                      estilo: { ...actual.estilo, colorUnico: null },
-                    });
-                  }}
-                >
-                  <span className={styles.muestra} aria-hidden="true">
-                    <span style={{ background: p.right }} />
-                    <span style={{ background: p.left }} />
-                  </span>
-                  {p.nombre}
-                </button>
-              );
-            })}
-          </div>
-          {/* Pedidos 42 y 65: de dónde sale el color de cada nota. */}
-          <Chips
-            label="Color de las notas"
-            options={MODOS_COLOR}
-            value={settings.estilo?.colorUnico ? 'uno' : (settings.estilo?.colorModo ?? 'mano')}
-            onChange={(modo) =>
-              modo === 'uno'
-                ? setEstilo({ colorUnico: settings.colors.right })
-                : setEstilo({ colorUnico: null, colorModo: modo })
-            }
-          />
-          <div className={styles.colores}>
-            {settings.estilo?.colorUnico ? (
-              <ColorField
-                label="Color de todas las notas"
-                value={settings.estilo.colorUnico}
-                onChange={(colorUnico) => setEstilo({ colorUnico })}
-              />
-            ) : settings.estilo?.colorModo === 'nota12' ? (
-              <p className="ui-secundario">
-                Cada nota tiene su color (Do, Do#, Re…), en cualquier octava.
-              </p>
-            ) : settings.estilo?.colorModo === 'azar' ? (
-              <p className="ui-secundario">
-                Cada nota sale de un color distinto, siempre el mismo para esa nota.
-              </p>
-            ) : settings.estilo?.colorModo === 'degradado' ? (
-              <>
-                <ColorField
-                  label="Graves"
-                  value={settings.colors.left}
-                  onChange={setColor('left')}
-                />
-                <ColorField
-                  label="Agudos"
-                  value={settings.colors.right}
-                  onChange={setColor('right')}
-                />
-              </>
-            ) : settings.estilo?.colorModo === 'division' ? (
-              <>
-                <ColorField
-                  label="Desde la tecla, hacia arriba"
-                  value={settings.colors.right}
-                  onChange={setColor('right')}
-                />
-                <ColorField
-                  label="Más abajo"
-                  value={settings.colors.left}
-                  onChange={setColor('left')}
-                />
-                <Slider
-                  label="Tecla que divide"
-                  min={21}
-                  max={108}
-                  value={settings.estilo?.teclaDivision ?? 60}
-                  onChange={(teclaDivision) => setEstilo({ teclaDivision })}
-                  format={nombreTecla}
-                />
-              </>
-            ) : settings.estilo?.colorModo === 'pista' || settings.estilo?.colorModo === 'canal' ? (
-              <>
-                <ColorField
-                  label={settings.estilo.colorModo === 'pista' ? 'Pista 1' : 'Canal 1'}
-                  value={settings.colors.right}
-                  onChange={setColor('right')}
-                />
-                <ColorField
-                  label={settings.estilo.colorModo === 'pista' ? 'Pista 2' : 'Canal 2'}
-                  value={settings.colors.left}
-                  onChange={setColor('left')}
-                />
-                <p className="ui-secundario">Las demás toman colores propios automáticamente.</p>
-              </>
-            ) : (
-              <>
-                <ColorField
-                  label="Mano derecha"
-                  value={settings.colors.right}
-                  onChange={setColor('right')}
-                />
-                <ColorField
-                  label="Mano izquierda"
-                  value={settings.colors.left}
-                  onChange={setColor('left')}
-                />
-                <ColorField
-                  label="Sin asignar"
-                  value={settings.colors.unassigned}
-                  onChange={setColor('unassigned')}
-                />
-              </>
-            )}
-          </div>
-
-          <h2 className="ui-etiqueta">Manos y dedos</h2>
-          <Switch
-            label="Números de dedo"
-            checked={settings.show.fingers}
-            onChange={(fingers) => setSettings({ show: { ...settings.show, fingers } })}
-          />
-          <Switch
-            label="Nombres de las notas"
-            checked={settings.show.noteNames}
-            onChange={(noteNames) => setSettings({ show: { ...settings.show, noteNames } })}
-          />
-          <Chips
-            label="Tamaño de mano"
-            options={HAND_SIZES}
-            value={handSize}
-            onChange={(size) => useStudio.getState().setHandSize(size)}
-          />
-          <Button
-            disabled={!hasTake}
-            onClick={() => {
-              const { edit, handSize: size } = useStudio.getState();
-              edit((t) => autoAssign(t, size));
-            }}
-          >
-            Recalcular manos y dedos
-          </Button>
-          <p className="ui-secundario">
-            Pausa y haz clic en una nota para cambiar su mano o su dedo. Lo que fijes se respeta al
-            recalcular.
-          </p>
-
-          <h2 className="ui-etiqueta">Teclado</h2>
-          <Chips
-            label="Teclado"
-            options={KEYBOARDS}
-            value={keyboard}
-            onChange={(v) => setKeyboard(v as KeyboardMode)}
-          />
-        </>
-      )}
-
-      <h2 className="ui-etiqueta">Efectos</h2>
-      <Chips
-        label="Estilo de las notas"
-        options={NOTE_STYLES}
-        value={settings.effects.noteStyle}
-        onChange={(noteStyle) => {
-          const actual = useStudio.getState().settings;
-          // "Claro" va con su fondo gris (captura de Westworld); al salir de él vuelve el Ámbar.
-          const tema =
-            noteStyle === 'claro' ? 'claro' : actual.themeId === 'claro' ? 'ambar' : null;
-          const nuevo = tema ? THEMES[tema] : undefined;
-          setSettings({
-            effects: { ...actual.effects, noteStyle },
-            ...(tema && nuevo ? { themeId: tema, colors: { ...nuevo.notes } } : {}),
-          });
-        }}
-      />
-      {settings.effects.noteStyle !== 'flat' && settings.effects.noteStyle !== 'claro' && (
-        <Slider
-          label="Brillo de las notas"
-          max={200}
-          value={settings.effects.noteGlow}
-          onChange={(noteGlow) => setEffect({ noteGlow })}
-          format={(v) => `${v} %`}
-        />
-      )}
-      {/* Pedidos 41 y 42: el acabado de las notas, partículas y teclado, por partes. */}
-      {/* En la batería los golpes son barras propias: el redondeo y el brillo interno no aplican. */}
-      {instrumento !== 'drums' && (
-        <>
-          <Slider
-            label="Redondeo de las notas"
-            max={100}
-            value={settings.estilo?.redondeo ?? 30}
-            onChange={(redondeo) => setEstilo({ redondeo })}
-            format={(v) => `${v} %`}
-          />
-          <Slider
-            label="Brillo dentro de la nota"
-            max={100}
-            value={settings.estilo?.brilloInterno ?? 60}
-            onChange={(brilloInterno) => setEstilo({ brilloInterno })}
-            format={(v) => `${v} %`}
-          />
-        </>
-      )}
-      <Chips
-        label="Al tocar"
-        options={PARTICULAS}
-        value={settings.estilo?.particulas ?? 'ambas'}
-        onChange={(particulas) => setEstilo({ particulas })}
-      />
-      <Slider
-        label="Cantidad de chispas y humo"
-        max={200}
-        value={settings.effects.sparks}
-        onChange={(sparks) => setEffect({ sparks })}
-        format={(v) => `${v} %`}
-      />
-      {piano && (
-        <Chips
-          label="Teclado"
-          options={ESTILOS_TECLADO}
-          value={settings.estilo?.teclado ?? 'realista'}
-          onChange={(teclado) => setEstilo({ teclado })}
-        />
-      )}
-      {!(instrumento === 'drums' && settings.show.drumView === 'kit') && (
+      {!kit && (
         <Slider
           label={`Altura ${PARTE_DE_ABAJO[instrumento]}`}
           max={40}
-          value={Math.round((settings.estilo?.elevacion ?? 0) * 100)}
+          value={Math.round((estilo?.elevacion ?? 0) * 100)}
           onChange={(v) => setEstilo({ elevacion: v / 100 })}
           format={(v) => (v === 0 ? 'Abajo' : `${v} % más arriba`)}
         />
@@ -610,141 +221,563 @@ export function SettingsPanel() {
         onChange={(keyGlow) => setEffect({ keyGlow })}
         format={(v) => `${v} %`}
       />
-      <Slider
-        label="Velocidad de caída"
-        value={settings.effects.fallSpeed}
-        min={0.5}
-        max={2}
-        step={0.1}
-        onChange={(fallSpeed) => setEffect({ fallSpeed })}
-        format={(v) => `${v.toFixed(1)}×`}
-      />
+    </>
+  );
+
+  return (
+    <div className={styles.secciones}>
       {piano && (
-        <Switch
-          label="Guías de octava"
-          checked={settings.effects.octaveGuides}
-          onChange={(octaveGuides) => setEffect({ octaveGuides })}
-        />
+        <Seccion
+          id="instrumento"
+          titulo="Teclado"
+          resumen={lista(
+            keyboard === 'auto' ? 'Teclas: auto' : `${keyboard} teclas`,
+            nombre(ESTILOS_TECLADO, estilo?.teclado ?? 'realista'),
+          )}
+        >
+          <Opciones
+            label="Cantidad de teclas"
+            options={KEYBOARDS}
+            value={keyboard}
+            onChange={(v) => setKeyboard(v as KeyboardMode)}
+          />
+          <Opciones
+            label="Aspecto de las teclas"
+            options={ESTILOS_TECLADO}
+            value={estilo?.teclado ?? 'realista'}
+            onChange={(teclado) => setEstilo({ teclado })}
+          />
+          {parteDeAbajo}
+        </Seccion>
       )}
-      <Switch
-        label="Compases y pulsos"
-        checked={settings.effects.beatGuides}
-        onChange={(beatGuides) => setEffect({ beatGuides })}
-      />
-      <Switch
-        label="Pulso en una esquina"
-        checked={!!settings.show.pulse}
-        onChange={(pulse) => setSettings({ show: { ...settings.show, pulse } })}
-      />
-      {settings.show.pulse && (
-        <Switch
-          label="Que suene el pulso"
-          checked={!!settings.show.pulseSound}
-          onChange={(pulseSound) => setSettings({ show: { ...settings.show, pulseSound } })}
-        />
+
+      {deCuerdas && (
+        <Seccion
+          id="instrumento"
+          titulo={instrumento === 'bass' ? 'Bajo' : 'Guitarra'}
+          resumen={
+            en3d
+              ? lista(
+                  'En 3D',
+                  nombre(MODELOS_3D, settings.show.modelo3d ?? 'renend'),
+                  nombre(CAMARAS_3D, settings.show.camara3d ?? 'baja'),
+                )
+              : 'Mástil plano'
+          }
+        >
+          {/* Pedido 63 (como Whammy): la guitarra en 3D, con su cámara. */}
+          <Switch
+            label="Guitarra en 3D"
+            checked={en3d}
+            onChange={(vista3d) => setShow({ vista3d })}
+          />
+          {en3d ? (
+            <>
+              <Opciones
+                label="Modelo"
+                options={MODELOS_3D}
+                value={settings.show.modelo3d ?? 'renend'}
+                onChange={(modelo3d) => setShow({ modelo3d })}
+              />
+              <Opciones
+                label="Cámara"
+                options={CAMARAS_3D}
+                value={settings.show.camara3d ?? 'baja'}
+                onChange={(camara3d) => setShow({ camara3d })}
+              />
+              <Switch
+                label="Intro de cámara"
+                checked={settings.show.intro3d !== false}
+                onChange={(intro3d) => setShow({ intro3d })}
+              />
+              <Switch
+                label="Mano translúcida"
+                checked={settings.show.mano3d === true}
+                onChange={(mano3d) => setShow({ mano3d })}
+              />
+              <Switch
+                label="Borde de neón"
+                checked={settings.show.neon3d !== false}
+                onChange={(neon3d) => setShow({ neon3d })}
+              />
+            </>
+          ) : (
+            <>
+              {/* Pedido 63: las notas vienen desde lejos, como por un mástil que se aleja. */}
+              <Switch
+                label="Mástil en perspectiva"
+                checked={settings.show.perspectiva !== false}
+                onChange={(perspectiva) => setShow({ perspectiva })}
+              />
+              {instrumento === 'guitar' && (
+                <Switch
+                  label="Flechas de rasgueo"
+                  checked={settings.show.strums !== false}
+                  onChange={(strums) => setShow({ strums })}
+                />
+              )}
+              {parteDeAbajo}
+            </>
+          )}
+          {instrumento === 'guitar' && (
+            <>
+              <Opciones
+                label="Sonido de la guitarra"
+                titulo="Sonido"
+                options={TIMBRES}
+                value={guitarra.timbre}
+                onChange={(timbre) => useStudio.getState().setGuitarra({ timbre })}
+              />
+              <Opciones
+                label="Afinación"
+                options={AFINACIONES_UI}
+                value={guitarra.afinacion}
+                onChange={(afinacion) => useStudio.getState().setGuitarra({ afinacion })}
+              />
+            </>
+          )}
+        </Seccion>
+      )}
+
+      {instrumento === 'drums' && (
+        <Seccion
+          id="instrumento"
+          titulo="Batería"
+          resumen={nombre(VISTAS_BATERIA, settings.show.drumView ?? 'carriles')}
+        >
+          <Opciones
+            label="Vista de la batería"
+            titulo="Vista"
+            options={VISTAS_BATERIA}
+            value={settings.show.drumView ?? 'carriles'}
+            onChange={(drumView) => setShow({ drumView })}
+          />
+          <p className="ui-secundario">
+            {kit
+              ? 'Cada pieza está donde va en una batería: los golpes bajan hasta ella.'
+              : 'Cada pieza tiene su carril y su color: los golpes caen sobre su parche.'}
+          </p>
+          {/* Pedido 40: con qué se toca cada golpe (D derecha, I izquierda, P pie). */}
+          <Switch
+            label="Baquetas (R, L)"
+            checked={settings.show.sticking !== false}
+            onChange={(sticking) => setShow({ sticking })}
+          />
+          {parteDeAbajo}
+          <Opciones
+            label="Sensibilidad del micrófono"
+            options={SENSIBILIDAD}
+            value={String(sensibilidad) as '0.6' | '1' | '1.4'}
+            onChange={(v) => useStudio.getState().setSensibilidadBateria(Number(v))}
+          />
+        </Seccion>
+      )}
+
+      {!en3d && (
+        <>
+          <Seccion
+            id="notas"
+            titulo="Notas"
+            resumen={lista(
+              nombre(NOTE_STYLES, settings.effects.noteStyle),
+              piano && nombre(MODOS_COLOR, modoColor),
+              `${settings.effects.fallSpeed.toFixed(1)}×`,
+            )}
+          >
+            <Opciones
+              label="Estilo de las notas"
+              options={NOTE_STYLES}
+              value={settings.effects.noteStyle}
+              onChange={(noteStyle) => {
+                const actual = useStudio.getState().settings;
+                // "Claro" va con su fondo gris (captura de Westworld); al salir de él vuelve el Ámbar.
+                const tema =
+                  noteStyle === 'claro' ? 'claro' : actual.themeId === 'claro' ? 'ambar' : null;
+                const nuevo = tema ? THEMES[tema] : undefined;
+                setSettings({
+                  effects: { ...actual.effects, noteStyle },
+                  ...(tema && nuevo ? { themeId: tema, colors: { ...nuevo.notes } } : {}),
+                });
+              }}
+            />
+            {settings.effects.noteStyle !== 'flat' && settings.effects.noteStyle !== 'claro' && (
+              <Slider
+                label="Brillo de las notas"
+                max={200}
+                value={settings.effects.noteGlow}
+                onChange={(noteGlow) => setEffect({ noteGlow })}
+                format={(v) => `${v} %`}
+              />
+            )}
+            {/* Pedidos 41 y 42: el acabado de las notas, partículas y teclado, por partes. */}
+            {/* En la batería los golpes son barras propias: el redondeo y el brillo interno no aplican. */}
+            {instrumento !== 'drums' && (
+              <>
+                <Slider
+                  label="Redondeo de las notas"
+                  max={100}
+                  value={settings.estilo?.redondeo ?? 30}
+                  onChange={(redondeo) => setEstilo({ redondeo })}
+                  format={(v) => `${v} %`}
+                />
+                <Slider
+                  label="Brillo dentro de la nota"
+                  max={100}
+                  value={settings.estilo?.brilloInterno ?? 60}
+                  onChange={(brilloInterno) => setEstilo({ brilloInterno })}
+                  format={(v) => `${v} %`}
+                />
+              </>
+            )}
+            {piano && (
+              <>
+                {/* Colores listos para elegir: cambian las dos manos juntas. */}
+                <p className={styles.rotulo} aria-hidden="true">
+                  Colores listos
+                </p>
+                <div className={styles.paletas} role="group" aria-label="Colores listos">
+                  {PALETAS.map((p) => {
+                    const activa =
+                      !settings.estilo?.colorUnico && paletaDe(settings.colors)?.id === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={styles.paleta}
+                        aria-pressed={activa}
+                        onClick={() => {
+                          const actual = useStudio.getState().settings;
+                          setSettings({
+                            colors: { ...actual.colors, right: p.right, left: p.left },
+                            estilo: { ...actual.estilo, colorUnico: null },
+                          });
+                        }}
+                      >
+                        <span className={styles.muestra} aria-hidden="true">
+                          <span style={{ background: p.right }} />
+                          <span style={{ background: p.left }} />
+                        </span>
+                        {p.nombre}
+                      </button>
+                    );
+                  })}
+                </div>
+                {/* Pedidos 42 y 65: de dónde sale el color de cada nota. */}
+                <Opciones
+                  label="Color de las notas"
+                  options={MODOS_COLOR}
+                  value={
+                    settings.estilo?.colorUnico ? 'uno' : (settings.estilo?.colorModo ?? 'mano')
+                  }
+                  onChange={(modo) =>
+                    modo === 'uno'
+                      ? setEstilo({ colorUnico: settings.colors.right })
+                      : setEstilo({ colorUnico: null, colorModo: modo })
+                  }
+                />
+                <div className={styles.colores}>
+                  {settings.estilo?.colorUnico ? (
+                    <ColorField
+                      label="Color de todas las notas"
+                      value={settings.estilo.colorUnico}
+                      onChange={(colorUnico) => setEstilo({ colorUnico })}
+                    />
+                  ) : settings.estilo?.colorModo === 'nota12' ? (
+                    <p className="ui-secundario">
+                      Cada nota tiene su color (Do, Do#, Re…), en cualquier octava.
+                    </p>
+                  ) : settings.estilo?.colorModo === 'azar' ? (
+                    <p className="ui-secundario">
+                      Cada nota sale de un color distinto, siempre el mismo para esa nota.
+                    </p>
+                  ) : settings.estilo?.colorModo === 'degradado' ? (
+                    <>
+                      <ColorField
+                        label="Graves"
+                        value={settings.colors.left}
+                        onChange={setColor('left')}
+                      />
+                      <ColorField
+                        label="Agudos"
+                        value={settings.colors.right}
+                        onChange={setColor('right')}
+                      />
+                    </>
+                  ) : settings.estilo?.colorModo === 'division' ? (
+                    <>
+                      <ColorField
+                        label="Desde la tecla, hacia arriba"
+                        value={settings.colors.right}
+                        onChange={setColor('right')}
+                      />
+                      <ColorField
+                        label="Más abajo"
+                        value={settings.colors.left}
+                        onChange={setColor('left')}
+                      />
+                      <Slider
+                        label="Tecla que divide"
+                        min={21}
+                        max={108}
+                        value={settings.estilo?.teclaDivision ?? 60}
+                        onChange={(teclaDivision) => setEstilo({ teclaDivision })}
+                        format={nombreTecla}
+                      />
+                    </>
+                  ) : settings.estilo?.colorModo === 'pista' ||
+                    settings.estilo?.colorModo === 'canal' ? (
+                    <>
+                      <ColorField
+                        label={settings.estilo.colorModo === 'pista' ? 'Pista 1' : 'Canal 1'}
+                        value={settings.colors.right}
+                        onChange={setColor('right')}
+                      />
+                      <ColorField
+                        label={settings.estilo.colorModo === 'pista' ? 'Pista 2' : 'Canal 2'}
+                        value={settings.colors.left}
+                        onChange={setColor('left')}
+                      />
+                      <p className="ui-secundario">
+                        Las demás toman colores propios automáticamente.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <ColorField
+                        label="Mano derecha"
+                        value={settings.colors.right}
+                        onChange={setColor('right')}
+                      />
+                      <ColorField
+                        label="Mano izquierda"
+                        value={settings.colors.left}
+                        onChange={setColor('left')}
+                      />
+                      <ColorField
+                        label="Sin asignar"
+                        value={settings.colors.unassigned}
+                        onChange={setColor('unassigned')}
+                      />
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+            <Slider
+              label="Velocidad de caída"
+              value={settings.effects.fallSpeed}
+              min={0.5}
+              max={2}
+              step={0.1}
+              onChange={(fallSpeed) => setEffect({ fallSpeed })}
+              format={(v) => `${v.toFixed(1)}×`}
+            />
+          </Seccion>
+
+          <Seccion
+            id="pantalla"
+            titulo="Pantalla y tema"
+            resumen={lista(nombre(LAYOUTS, settings.layout), THEMES[settings.themeId]?.name)}
+          >
+            <Opciones
+              label="Plantilla"
+              options={LAYOUTS}
+              value={settings.layout}
+              onChange={(layout) =>
+                setSettings({
+                  layout,
+                  ...(layout === 'background' && !settings.background
+                    ? { background: { kind: 'video' as const, value: '' } }
+                    : {}),
+                })
+              }
+            />
+            {settings.layout !== 'visualizer' && settings.background?.kind !== 'color' && (
+              <Slider
+                label="Opacidad del video"
+                max={100}
+                value={settings.estilo?.videoOpacidad ?? 100}
+                onChange={(videoOpacidad) => setEstilo({ videoOpacidad })}
+                format={(v) => `${v} %`}
+              />
+            )}
+            {settings.layout === 'background' && (
+              <>
+                <Opciones
+                  label="Fondo"
+                  options={BACKGROUNDS}
+                  value={(settings.background?.kind ?? 'video') as 'video' | 'blur' | 'color'}
+                  onChange={(kind) =>
+                    setSettings({
+                      background: { kind, value: kind === 'color' ? '#1C1C1A' : '' },
+                    })
+                  }
+                />
+                {settings.background?.kind === 'color' && (
+                  <div className={styles.colores}>
+                    <ColorField
+                      label="Color de fondo"
+                      value={settings.background.value || '#1C1C1A'}
+                      onChange={(value) => setSettings({ background: { kind: 'color', value } })}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+
+            <Opciones
+              label="Tema"
+              options={Object.values(THEMES).map((t) => ({ value: t.id, label: t.name }))}
+              value={settings.themeId}
+              onChange={(themeId) => {
+                const theme = THEMES[themeId];
+                setSettings({ themeId, ...(theme ? { colors: { ...theme.notes } } : {}) });
+              }}
+            />
+          </Seccion>
+
+          {/* La batería real no suelta chispas ni humo: ahí no se ofrece. */}
+          {!kit && (
+            <Seccion
+              id="efectos"
+              titulo="Efectos al tocar"
+              resumen={nombre(PARTICULAS, particulas)}
+            >
+              <Opciones
+                label="Al tocar"
+                options={PARTICULAS}
+                value={particulas}
+                onChange={(valor) => setEstilo({ particulas: valor })}
+              />
+              {particulas !== 'ninguna' && (
+                <Slider
+                  label="Cantidad"
+                  max={200}
+                  value={settings.effects.sparks}
+                  onChange={(sparks) => setEffect({ sparks })}
+                  format={(v) => `${v} %`}
+                />
+              )}
+            </Seccion>
+          )}
+        </>
       )}
 
       {piano && (
         <>
-          <h2 className="ui-etiqueta">Pedales</h2>
-          {PEDALS.map((p) => (
+          <Seccion
+            id="manos"
+            titulo="Manos y dedos"
+            resumen={
+              lista(settings.show.fingers && 'Dedos', settings.show.noteNames && 'Nombres') ||
+              'Sin números ni nombres'
+            }
+          >
             <Switch
-              key={p.kind}
-              label={p.label}
-              checked={settings.show.pedals.includes(p.kind)}
-              onChange={togglePedal(p.kind)}
+              label="Números de dedo"
+              checked={settings.show.fingers}
+              onChange={(fingers) => setShow({ fingers })}
             />
-          ))}
-          <PanelSustain />
-          <CalidadDelPiano />
+            <Switch
+              label="Nombres de las notas"
+              checked={settings.show.noteNames}
+              onChange={(noteNames) => setShow({ noteNames })}
+            />
+            <Opciones
+              label="Tamaño de mano"
+              options={HAND_SIZES}
+              value={handSize}
+              onChange={(size) => useStudio.getState().setHandSize(size)}
+            />
+            <Button
+              disabled={!hasTake}
+              onClick={() => {
+                const { edit, handSize: size } = useStudio.getState();
+                edit((t) => autoAssign(t, size));
+              }}
+            >
+              Recalcular manos y dedos
+            </Button>
+            <p className="ui-secundario">
+              Pausa y haz clic en una nota para cambiar su mano o su dedo. Lo que fijes se respeta
+              al recalcular.
+            </p>
+          </Seccion>
+
+          <Seccion
+            id="pedales"
+            titulo="Pedales a la vista"
+            resumen={
+              lista(...PEDALS.map((p) => settings.show.pedals.includes(p.kind) && p.label)) ||
+              'Ninguno'
+            }
+          >
+            {PEDALS.map((p) => (
+              <Switch
+                key={p.kind}
+                label={p.label}
+                checked={settings.show.pedals.includes(p.kind)}
+                onChange={togglePedal(p.kind)}
+              />
+            ))}
+          </Seccion>
         </>
       )}
-    </>
-  );
-}
 
-const CALIDADES = [
-  { value: 'normal', label: 'Normal' },
-  { value: 'alta', label: 'Alta' },
-  { value: 'maxima', label: 'Máxima' },
-] as const;
+      <Seccion
+        id="guias"
+        titulo={en3d ? 'Pulso' : 'Guías y pulso'}
+        resumen={
+          lista(
+            !en3d && piano && settings.effects.octaveGuides && 'Octavas',
+            !en3d && settings.effects.beatGuides && 'Compases',
+            !en3d && settings.show.pulse && 'Pulso',
+            settings.show.pulseSound && 'Con sonido',
+          ) || 'Apagado'
+        }
+      >
+        {!en3d && piano && (
+          <Switch
+            label="Guías de octava"
+            checked={settings.effects.octaveGuides}
+            onChange={(octaveGuides) => setEffect({ octaveGuides })}
+          />
+        )}
+        {!en3d && (
+          <>
+            <Switch
+              label="Compases y pulsos"
+              checked={settings.effects.beatGuides}
+              onChange={(beatGuides) => setEffect({ beatGuides })}
+            />
+            <Switch
+              label="Pulso en una esquina"
+              checked={!!settings.show.pulse}
+              onChange={(pulse) => setShow({ pulse })}
+            />
+          </>
+        )}
+        {/* Siempre a la mano: suena aunque el pulso no se vea. */}
+        <Switch
+          label="Que suene el pulso"
+          checked={!!settings.show.pulseSound}
+          onChange={(pulseSound) => setShow({ pulseSound })}
+        />
+      </Seccion>
 
-const SONIDOS = [
-  { value: 'estudio', label: 'Estudio (FLAC)' },
-  { value: 'clasico', label: 'Ligero (MP3)' },
-] as const;
+      {piano && (
+        <Seccion id="sonido" titulo="Sonido del piano" resumen={sonidoPiano}>
+          <CalidadDelPiano />
+          <PanelSustain />
+        </Seccion>
+      )}
 
-/** Calidad del piano (pedido 33): más capas de fuerza para quien toca en serio. */
-function CalidadDelPiano() {
-  const calidad = useAudio((s) => s.calidad);
-  const status = useAudio((s) => s.status);
-  const progress = useAudio((s) => s.progress);
-  const sonido = useAudio((s) => s.sonido);
-  const disponible = useAudio((s) => s.estudioDisponible);
-  // Pedido 69: el mismo piano en calidad de estudio (sin pérdida, con el ruido del apagador).
-  const megas = { normal: 47, alta: 75, maxima: 150 }[calidad];
-  return (
-    <>
-      <p className={styles.rotulo} aria-hidden="true">
-        Sonido del piano
-      </p>
-      <Chips
-        label="Sonido del piano"
-        options={SONIDOS}
-        value={sonido}
-        onChange={(v) => useAudio.getState().setSonido(v)}
-      />
-      <p className="ui-secundario">
-        {sonido === 'estudio'
-          ? disponible === false
-            ? 'El piano de estudio todavía no está publicado para esta versión: suena el ligero.'
-            : `Salamander Grand Piano original, sin pérdida y con el ruido de los apagadores (unos ${megas} MB con esta calidad).`
-          : 'La versión en MP3 de siempre: baja más rápido.'}
-      </p>
-      <p className={styles.rotulo} aria-hidden="true">
-        Calidad del piano
-      </p>
-      <Chips
-        label="Calidad del piano"
-        options={CALIDADES}
-        value={calidad}
-        onChange={(c) => useAudio.getState().setCalidad(c)}
-      />
-      <p className="ui-secundario" role="status">
-        {status === 'loading'
-          ? `Descargando el piano… ${Math.round(progress * 100)} %`
-          : sonido === 'estudio' && disponible !== false
-            ? 'Capas de fuerza: Normal 5, Alta 8, Máxima las 16 (todos los matices entre suave y fuerte).'
-            : calidad === 'normal'
-              ? '5 capas de fuerza (unos 30 MB). Alta: 8 capas (48 MB); Máxima: las 16 (96 MB), más matices entre suave y fuerte.'
-              : calidad === 'alta'
-                ? '8 capas de fuerza (unos 48 MB): más matices entre suave y fuerte.'
-                : 'Las 16 capas del Salamander (unos 96 MB): todos los matices. Se baja una vez.'}
-      </p>
-    </>
-  );
-}
-
-/** Sustain sin pedal: cada nota se apaga sola al soltarla, como el botón SUSTAIN del Yamaha. */
-function PanelSustain() {
-  const panelSustain = useAudio((s) => s.panelSustain);
-  const setPanelSustain = useAudio((s) => s.setPanelSustain);
-  const value = PANEL_SUSTAIN.find((o) => Number(o.value) === panelSustain)?.value ?? '0';
-  return (
-    <>
-      <p className={styles.rotulo} aria-hidden="true">
-        Sustain sin pedal
-      </p>
-      <Chips
-        label="Sustain sin pedal"
-        options={PANEL_SUSTAIN}
-        value={value}
-        onChange={(v) => setPanelSustain(Number(v))}
-      />
-      <p className="ui-secundario">
-        Para quien no tiene pedal: cada nota sigue sonando un rato al soltarla y se apaga sola, sin
-        saturar. Suena al tocar y al exportar.
-      </p>
-    </>
+      {en3d && (
+        <p className="ui-secundario">
+          En 3D la guitarra tiene su propio escenario. Para elegir plantilla, tema y estilo de las
+          notas, apaga Guitarra en 3D.
+        </p>
+      )}
+    </div>
   );
 }

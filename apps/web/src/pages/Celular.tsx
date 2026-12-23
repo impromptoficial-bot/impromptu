@@ -400,7 +400,7 @@ function Ajustes({ onBack }: { onBack: () => void }) {
         <IconButton label="Volver" icon={<ChevronLeft />} onClick={onBack} />
         <h1 className="ui-titulo-pantalla">Ajustes</h1>
       </header>
-      <h2 className="ui-etiqueta">Teclado</h2>
+      <h2 className="ui-etiqueta">Teclado conectado</h2>
       <KeyboardSection />
       <h2 className="ui-etiqueta">Micrófono</h2>
       <MicSection />
