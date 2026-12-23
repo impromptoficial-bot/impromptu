@@ -97,7 +97,13 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
     if (!take) return;
     const controller = new AbortController();
     abort.current = controller;
-    setState({ step: 'working', phase: 'Descargando el piano', value: 0 });
+    // Una pieza de guitarra, bajo o batería no espera a que baje el piano.
+    const usaPiano = take.tracks.some((t) => t.instrument === 'piano');
+    setState({
+      step: 'working',
+      phase: usaPiano ? 'Descargando el piano' : 'Preparando el audio',
+      value: 0,
+    });
     const id = nuevoTrabajo('video', `Video: ${take.title}`, () => {
       controller.abort();
       useStudio.setState({ exporting: false });
@@ -106,7 +112,7 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
     trabajo.current = id;
     // Si el piano aún se está descargando, se espera (con su avance en la barra).
     const usingOwn = useOwnAudio.getState().audio?.use === true;
-    const piano = withPiano && !usingOwn ? await engine.preload() : null;
+    const piano = withPiano && usaPiano && !usingOwn ? await engine.preload() : null;
     if (controller.signal.aborted) return;
     useStudio.setState({ exporting: true });
     try {
@@ -143,6 +149,7 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
         resolution,
         fps,
         piano,
+        sonido: withPiano,
         sintes: engine.sintes,
         signal: controller.signal,
         onProgress: ({ phase, value }) => {
@@ -238,7 +245,7 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
             <p className="ui-secundario">Audio: {ownName} (tu archivo, sincronizado).</p>
           ) : (
             <Switch
-              label="Incluir el piano de la app"
+              label="Incluir el sonido de la app"
               checked={withPiano}
               onChange={setWithPiano}
             />

@@ -46,6 +46,8 @@ export interface ExportOptions {
    * cuadro sale de la escena 3D en vez del visualizador, con la intro de la cámara al empezar.
    */
   guitarra3d?: OpcionesVideo3D | null;
+  /** false: el video sale sin el sonido de la app (el audio propio va aparte). */
+  sonido?: boolean;
   onProgress?: (progress: ExportProgress) => void;
   signal?: AbortSignal;
 }
@@ -145,8 +147,8 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
     audio = await renderOwnAudio(take, opts.ownAudio.buffer, opts.ownAudio.offset);
     check();
   } else if (
-    opts.piano?.loaded ||
-    take.tracks.some((t) => t.instrument !== 'piano' && t.notes.length > 0)
+    opts.sonido !== false &&
+    (opts.piano?.loaded || take.tracks.some((t) => t.instrument !== 'piano' && t.notes.length > 0))
   ) {
     opts.onProgress?.({ phase: 'audio', value: 0 });
     audio = await renderPianoAudio(

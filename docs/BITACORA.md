@@ -14,6 +14,37 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-22 · Menú de ajustes por secciones y notas al aire de la guitarra 3D
+- Pedidos de Jacobo: "las notas están cayendo en un lugar donde no hay trastes", "la 1 también cae mal" y "el menú donde uno coloca las cosas está desorganizado o poco intuitivo".
+- **Notas al aire y traste 1.** Medidos los alambres de los modelos: el primero está a 34,4 mm de la cejuela en la Negra y a 36,4 en la Roja (el cálculo da 36,4), así que el 1 sí caía en su casilla. Faltaba la **cejuela** en esas dos guitarras: sin ella no se ve dónde empieza el diapasón y el 1 parecía caer en el clavijero. Ya la tienen, y las cuerdas al aire (0) caen justo encima, como un **aro**; antes caían 12 mm dentro del clavijero, como una ficha igual a las demás.
+- **Menú por secciones** (`SettingsPanel.tsx`, `SeccionAjustes.tsx`, `SonidoPiano.tsx`): cada sección se abre y se cierra, dice en su cabecera lo que está elegido y recuerda cómo se dejó. Orden: el instrumento, Notas, Pantalla y tema, Efectos al tocar, Manos y dedos, Pedales a la vista, Guías y pulso, Sonido del piano.
+- Qué se arregló de fondo:
+  - El sonido del piano estaba dentro de "Pedales", y "Teclado" salía dos veces. Todas las opciones llevan ya su nombre a la vista.
+  - **Solo aparece lo que hace algo:** con la guitarra en 3D se esconden plantilla, tema, estilo de notas, efectos, guías, velocidad, perspectiva y flechas (esa vista no los usa); en la batería real, las chispas y el humo.
+  - "Que suene el pulso" está siempre a la mano: antes desaparecía al apagar el pulso y el sonido seguía encendido.
+- **Arreglado de paso (BUG-009):** los sonidos grabados de guitarra, bajo y batería no bajaban al abrir el estudio, solo al darle a Reproducir. Lo rompió el cambio del 2026-12-20.
+- **Exportar sin bajar el piano:** un video de guitarra, bajo o batería esperaba a que bajara el piano entero (unos 45 s la primera vez) aunque no lo usara. Y el interruptor, que ahora se llama "Incluir el sonido de la app", también vale para esos instrumentos: antes solo callaba el piano.
+- **Equipos sin tarjeta gráfica:** la vista 3D nunca soltaba el suavizado si cada cuadro tardaba más de 120 ms, justo donde más falta hacía. Ahora lo suelta al tercer cuadro (`ritmo.ts`).
+- **Cámara más cerca** ("el video salió bien pero está muy lejos"): la cámara baja conserva el ángulo de Whammy y queda a la mitad de distancia (60 % en vertical), con la zona donde se toca hacia el centro y lugar encima para ver caer las notas. Las fichas ya no se tapan entre sí. Con notas en los primeros trastes el cuerpo de neón solo se ve en la intro.
+- **Metal menos pulido** en los modelos: de cerca, una clavija de la Azul deslumbraba entera.
+- Nota: en 3D no se ve lo que se toca **en vivo**, solo las piezas abiertas (ver PENDIENTES).
+- Pruebas: lint, typecheck (13/13) y unitarias en verde (render 60, web 15, export 5). En el navegador, escritorio: `instrumentos` 7 de 7; `fase11` batería, calidad y sonido del piano, piano al cambiar de instrumento, estilos de nota y las tres cámaras 3D; `exportar` con la guitarra en 3D (vista previa y avance). No se repitieron las demás de `exportar` ni las de celular. Con la GPU del equipo: "Guitarra arpegios" exportada en 3D, 1920×1080 a 30 fps, 38,5 s con audio, en 214 s (con la cámara anterior).
+- Probado por Jacobo: pendiente (0c y 0d).
+
+### 2026-12-22 · Guitarra 3D: repaso de realismo con skills, y el video en 3D comprobado
+- Pedido de Jacobo: "sigue" y "mejorar con las skills que instalé, para revisarlo". Usadas: `3d-realism-with-dream-loop` (fotos con cámaras fijas, antes y después), `3d-metal-material` y `optimize-threejs-games`. La revisión la hizo Claude solo, sin jueces aparte.
+- **Video exportado en 3D: funciona.** "Guitarra arpegios" (38 s) sale en 1920×1080 a 30 fps con audio e intro, en unos 2 minutos en el equipo de Jacobo (75 s de dibujo). La prueba que había fallado se quedaba sin tiempo porque el navegador de pruebas dibuja sin tarjeta gráfica; ni una pieza de 2 s sale ahí en 4 minutos. Ahora la prueba comprueba la vista previa y que el video avanza, y el archivo completo se comprueba con GPU.
+- **Cuerdas**: las tres guitarras las traían cruzadas sobre el diapasón (hasta 6 mm), así que la nota caía en su traste pero no encima de la cuerda, y las de la Negra medían 3 mm de grueso. Se quitan del modelo (`scripts/guitarras3d/cuerdas.py`) y las dibuja la app (`cuerdas.ts`): con su calibre, justo donde caen las notas, de la clavija al puente. En el bajo salen cuatro.
+- **Metal** (`estudio.ts`): se refleja una sala oscura con paneles de luz de borde definido, en vez de una sala clara y pareja. La Negra ya no necesita el ajuste contra el deslumbre.
+- **Madera** con veta hecha por código (`madera.ts`) en la Roja y la Sencilla, que eran de color plano.
+- **Puntos del diapasón** en la Negra y la Roja, y el poste de clavija que le faltaba a la Negra (segunda cuerda).
+- **La cuerda que suena conserva su color**: antes se quemaba en blanco sobre el arce.
+- **Neón** también en los cuernos del cuerpo: con la cámara baja es lo que se ve de la guitarra negra.
+- **Bordes sin dientes** (`pasoEscena.ts`): el paso del brillo quitaba el suavizado. Cuesta ~9 ms por cuadro a 720p en la Intel HD 4600 (de ~17 a ~26), así que en el estudio (`ritmo.ts`) se suelta mientras suena si el equipo no va fluido, y vuelve en pausa. El video siempre va suavizado.
+- Pruebas: las de la entrada de arriba (se subió todo junto).
+- Probado por Jacobo: todavía no.
+- Falta: los dedos de la mano uno por uno; medir la fluidez en el estudio con la pantalla real de Jacobo.
+
 ### 2026-12-20 (noche) · La guitarra flota en el espacio y la cámara llega con una intro, como Whammy
 - Pedido de Jacobo: "está como en un espacio y la guitarra flotando, y entra como en un video de introducción, se acerca a la guitarra y comienza a tocar".
 - Hecho:
@@ -24,7 +55,7 @@ Una entrada por sesión, la más reciente arriba.
 - **Mano translúcida** (interruptor "Mano translúcida" en Ajustes → Guitarra 3D, apagado por defecto): la mano "Rigged hand" (CC BY-SA) en pose de garra, como un fantasma cian. Se baja solo si se pide; sigue el traste más bajo que se pisa (el índice en ese traste), se desliza suave entre posiciones y baja un poco en cada golpe. En la cámara baja va con opacidad 0,4; de frente y desde arriba baja a 0,16 porque, al estar tan cerca, tapaba las notas. Verificado con capturas del estudio real (Negra, Roja y Azul; 16:9 y 9:16), lint, typecheck, pruebas y e2e fase 11 en verde.
 - **Púa translúcida** (va con la mano, mismo interruptor): una púa de tamaño real entre las pastillas que salta a la cuerda que se pulsa y la cruza en cada golpe, alternando hacia abajo y hacia arriba si los golpes van seguidos. Los ligados, slides y taps no la mueven. Al rebobinar ya no se queda congelada. Verificado con capturas de cerca (Roja) y en cámara baja (Negra).
 - **Borde de neón del cuerpo** (interruptor "Borde de neón", prendido por defecto): contorno de luz alrededor del cuerpo, de cian (lado del mástil) a magenta (cola), como en Whammy. Técnica de casco invertido: una copia del cuerpo inflada 2 mm de la que solo se ven las caras traseras, en `packages/render/src/guitarra3d/neon.ts`. Solo prende del mástil hacia el cuerpo y debajo de la tapa, porque la Negra es una sola malla y sin ese filtro las cuerdas y los trastes se volvían tubos cian. Un primer intento con efecto Fresnel casi no se notaba. Verificado con capturas de las cuatro guitarras (baja, frente, arriba). Los destellos de color en los trastes de la Negra de frente ya estaban: son las luces de contorno reflejadas en el metal.
-- **Video exportado con la guitarra 3D (2026-12-21, a medias, sin verificar):** con "Guitarra en 3D" activa, el exportador ahora dibuja cada cuadro con la escena 3D (con la intro) en vez de la guitarra 2D, y la vista previa del diálogo también (esta sí verificada con captura). Opciones compartidas en `apps/web/src/studio/video3d.ts`. La cámara, la mano y la púa se suavizan por tiempo y no por cuadro, para que el video a 30 fps se mueva igual que la pantalla. **Falta:** comprobar que el video completo sale bien y cuánto tarda (la prueba `exportar.spec.ts` "con la guitarra en 3D…" pasó de 10 minutos y Jacobo pidió parar; está saltada en el CI).
+- **Video exportado con la guitarra 3D (2026-12-21; comprobado el 2026-12-22, ver arriba):** con "Guitarra en 3D" activa, el exportador ahora dibuja cada cuadro con la escena 3D (con la intro) en vez de la guitarra 2D, y la vista previa del diálogo también (esta sí verificada con captura). Opciones compartidas en `apps/web/src/studio/video3d.ts`. La cámara, la mano y la púa se suavizan por tiempo y no por cuadro, para que el video a 30 fps se mueva igual que la pantalla. **Falta:** comprobar que el video completo sale bien y cuánto tarda (la prueba `exportar.spec.ts` "con la guitarra en 3D…" pasó de 10 minutos y Jacobo pidió parar; está saltada en el CI).
 - Falta (mano): los dedos no se mueven uno por uno según cuerda; es la misma pose que se desplaza. Mover cada dedo es el siguiente paso si a Jacobo le gusta la idea.
 
 ### 2026-12-20 (noche) · Las técnicas de guitarra se ven en 3D

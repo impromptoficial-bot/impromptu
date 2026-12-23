@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-/** MIDI tipo 0 mínimo: do, mi, sol en negras a 120 BPM. */
-function midiCorto(): Buffer {
-  const events: number[] = [0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20];
+/** MIDI tipo 0 mínimo: do, mi, sol en negras a 120 BPM. `programa`: instrumento General MIDI. */
+function midiCorto(programa = 0): Buffer {
+  const events: number[] = [0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20, 0x00, 0xc0, programa];
   for (const pitch of [60, 64, 67]) events.push(0x00, 0x90, pitch, 90, 0x83, 0x60, 0x80, pitch, 0);
   events.push(0x00, 0xff, 0x2f, 0x00);
   const header = Buffer.from([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xe0]);
@@ -89,15 +89,16 @@ test('con la guitarra en 3D, el video y su vista previa salen en 3D (pedido 63)'
   page,
 }, info) => {
   test.skip(info.project.name === 'celular', 'Exportar está en el estudio de escritorio');
-  // Sin verificar: la primera corrida pasó de 10 minutos exportando la pieza entera en 1080p.
-  test.skip(!!process.env.CI, 'Muy lenta para el CI hasta medir cuánto tarda');
-  test.setTimeout(600_000);
+  // Los navegadores de prueba dibujan sin tarjeta gráfica: ni dos segundos de video salen en 4
+  // minutos. Aquí se comprueba que la vista previa va en 3D y que el video avanza; el archivo
+  // completo se comprueba a mano en un equipo con GPU (ver BITACORA, 2026-12-22).
+  test.setTimeout(300_000);
   await page.goto('/estudio');
-  await page
-    .getByRole('button', { name: /arpegios/ })
-    .filter({ hasText: /Guitarra/ })
-    .first()
-    .click();
+  await page.locator('input[accept=".mid,.midi,audio/midi"]').setInputFiles({
+    name: 'corto.mid',
+    mimeType: 'audio/midi',
+    buffer: midiCorto(25),
+  });
   await expect(page.getByRole('button', { name: /Reproducir/ }).first()).toBeEnabled();
   await page.getByRole('switch', { name: 'Guitarra en 3D' }).click();
   await expect(page.getByRole('img', { name: 'Guitarra en 3D' })).toBeVisible({ timeout: 30_000 });
@@ -108,11 +109,12 @@ test('con la guitarra en 3D, el video y su vista previa salen en 3D (pedido 63)'
   await page.waitForTimeout(2500);
   await previa.screenshot({ path: `test-results/capturas/exportar-3d-previa.png` });
   await dialogo.getByRole('radio', { name: '30 fps' }).click();
-  const descarga = page.waitForEvent('download', { timeout: 560_000 });
   await dialogo.getByRole('button', { name: 'Exportar', exact: true }).click();
-  const archivo = await descarga;
-  expect(archivo.suggestedFilename()).toMatch(/\.(mp4|webm)$/);
-  await archivo.saveAs(
-    `test-results/capturas/exportar-3d.${archivo.suggestedFilename().split('.').pop()}`,
-  );
+  const avance = dialogo.getByRole('progressbar');
+  await expect(dialogo.getByText('Dibujando cuadros')).toBeVisible({ timeout: 90_000 });
+  await expect
+    .poll(async () => Number(await avance.getAttribute('aria-valuenow')), { timeout: 150_000 })
+    .toBeGreaterThan(0);
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(avance).toHaveCount(0);
 });

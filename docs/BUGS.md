@@ -84,3 +84,9 @@
 - Cómo reproducir (Jacobo, 2026-11-18): abrir "Bajo: rock" y ver la tablatura: 6 líneas, casi todo 0 en la misma cuerda y notas que cambiaban sin cambiar de cuerda.
 - Causa: la hoja le pasaba la afinación de la guitarra también al bajo; la nota más grave del bajo no cabe en una guitarra.
 - Arreglo y prueba: el bajo usa su afinación (4 cuerdas); prueba `bajo: tablatura de 4 cuerdas…` en `packages/notation/src/instrumentos.test.ts`. Verificado con captura (`test-results/capturas/tab-bajo.png`).
+
+### BUG-009 · Los sonidos de guitarra, bajo y batería no bajaban al abrir el estudio
+- Dónde: web, `apps/web/src/studio/audio.ts` (`preloadSiHaceFalta`).
+- Cómo reproducir: abrir `/estudio?instrumento=guitarra` sin haber tocado nada: no se pedía ningún archivo de `/instrumentos/` hasta el primer Reproducir, que empezaba a sonar con la guitarra sintetizada.
+- Causa: desde e64432c (2026-12-20, "el piano solo se baja si se usa") al abrir con otro instrumento ya no se preparaba el motor de audio, que es el que pide esos sonidos. La 0.2.0 publicada (d07a2f5) es anterior y no lo tiene.
+- Arreglo y prueba: si no hace falta el piano, se prepara el motor igual. Lo detectó `se bajan los sonidos grabados del instrumento elegido` en `tests/e2e/instrumentos.spec.ts`.

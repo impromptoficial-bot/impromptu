@@ -191,9 +191,13 @@ class AudioEngine {
     return s.instrumento === 'piano' || !!s.take?.tracks.some((t) => t.instrument === 'piano');
   }
 
-  /** Baja el piano solo si hace falta; si después se cambia a piano, se llama de nuevo. */
+  /**
+   * Baja el piano solo si hace falta; si después se cambia a piano, se llama de nuevo. Con otro
+   * instrumento se preparan sus sonidos grabados: si no, no bajarían hasta el primer Reproducir.
+   */
   preloadSiHaceFalta(): void {
     if (this.necesitaPiano()) void this.preload();
+    else this.ensureContext();
   }
 
   /** Cambió la calidad: se baja el piano con las capas nuevas y reemplaza al anterior. */

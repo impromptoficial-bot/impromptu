@@ -8,7 +8,7 @@ test('el estudio se abre con guitarra o batería y muestra sus opciones', async 
   await expect(page.getByRole('tab', { name: 'Tablatura' })).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'Sonido de la guitarra' })).toBeVisible();
   // Lo del piano no aparece.
-  await expect(page.getByRole('switch', { name: 'Números de dedo' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Manos y dedos/ })).toHaveCount(0);
 
   // El tablero de arriba cambia a batería.
   await selector.click();
@@ -24,6 +24,24 @@ test('el estudio se abre con guitarra o batería y muestra sus opciones', async 
   // Sin pieza, la hoja muestra el pentagrama vacío.
   await page.getByRole('tab', { name: 'Partitura de batería' }).click();
   await expect(page.getByText('Hoja vacía.')).toBeVisible();
+});
+
+test('el menú solo muestra lo que sirve en 3D y recuerda lo abierto', async ({ page }, info) => {
+  test.skip(info.project.name === 'celular', 'Las opciones están en el estudio de escritorio');
+  // Aquí importa el menú, no el dibujo: sin tarjeta gráfica la vista 3D frena toda la página.
+  await page.route(/guitarra3d/, (r) => r.abort());
+  await page.goto('/estudio?instrumento=guitarra');
+  // En 3D se esconde lo que esa vista no usa (tema, estilo de notas, chispas y guías).
+  const notas = page.getByRole('button', { name: /^Notas/ });
+  await expect(notas).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('switch', { name: 'Guitarra en 3D' }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Cámara' })).toBeVisible();
+  await expect(notas).toHaveCount(0);
+  await page.getByRole('switch', { name: 'Guitarra en 3D' }).click();
+  // Una sección abierta sigue abierta al recargar.
+  await notas.click();
+  await page.reload();
+  await expect(page.getByRole('radiogroup', { name: 'Estilo de las notas' })).toBeVisible();
 });
 
 test('la pantalla principal abre el estudio con guitarra', async ({ page }) => {
@@ -118,6 +136,7 @@ test('ocultar la interfaz y escribir un color con números (pedido 65)', async (
   const ajustes = page.getByRole('complementary', { name: 'Ajustes del visualizador' });
   await expect(ajustes).toBeVisible();
   // Color con números: el tono de la mano derecha a 200 (azul).
+  await ajustes.getByRole('button', { name: /^Notas/ }).click();
   await ajustes.getByLabel('Números de Mano derecha').click();
   const tono = ajustes.getByLabel('Tono de Mano derecha');
   await tono.fill('200');
@@ -136,6 +155,7 @@ test('opacidad del video de las manos (pedido 65)', async ({ page }, info) => {
   await page.goto('/estudio?instrumento=piano');
   const ajustes = page.getByRole('complementary', { name: 'Ajustes del visualizador' });
   await expect(ajustes.getByRole('slider', { name: 'Opacidad del video' })).toHaveCount(0);
+  await ajustes.getByRole('button', { name: /^Pantalla y tema/ }).click();
   await ajustes.getByRole('radio', { name: 'Cámara en recuadro' }).click();
   await expect(ajustes.getByRole('slider', { name: 'Opacidad del video' })).toBeVisible();
 });
