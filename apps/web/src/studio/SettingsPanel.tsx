@@ -296,6 +296,11 @@ export function SettingsPanel() {
                 onChange={(mano3d) => setShow({ mano3d })}
               />
               <Switch
+                label="Acorde y tablatura al lado"
+                checked={settings.show.panel3d !== false}
+                onChange={(panel3d) => setShow({ panel3d })}
+              />
+              <Switch
                 label="Borde de neón"
                 checked={settings.show.neon3d !== false}
                 onChange={(neon3d) => setShow({ neon3d })}

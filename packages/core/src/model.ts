@@ -129,6 +129,8 @@ export interface VisualProject {
     mano3d?: boolean;
     /** Guitarra 3D: borde de neón en el contorno del cuerpo (por defecto sí). */
     neon3d?: boolean;
+    /** Guitarra 3D: el acorde y la tablatura al lado, o abajo en vertical (por defecto sí). */
+    panel3d?: boolean;
     /** P25: qué guitarra 3D (sin valor: la negra clásica). */
     modelo3d?: 'provisional' | 'renend' | 'kastorides' | 'logan'; // pedido 63: guitarra y bajo con la zona de notas en perspectiva (encendida si falta)
   };

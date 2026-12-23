@@ -8,3 +8,4 @@ export * from './guitar';
 export * from './drums';
 export * from './pedales';
 export * from './tecnicas';
+export * from './acordes';

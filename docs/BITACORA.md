@@ -14,6 +14,19 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-23 · Guitarra 3D: panel de acorde y tablatura, cámara que espera, intro antes de tocar
+- Pedidos de Jacobo al ver el video de la canción: "se satura muchísimo la pantalla, la nota 1 tapa la 2, también las técnicas tapan"; "a la derecha o a la izquierda, que aparezca la forma del acorde y cuál es, y en el rasgueo la tablatura moviéndose al mismo tiempo; si el video es vertical, abajo en un cuadrito"; "del 17 al 3 debería esperar a que se toque la última nota y después bajar durísimo"; "la guitarra debería aparecer primero y luego comenzar a tocar"; "el audio está perfecto, bájale un tris".
+- **Panel** (`guitarra3d/panel.ts`): nombre del acorde (cifrado y en español), su diagrama con cejilla, y debajo la tablatura que corre con las flechas del rasgueo, las técnicas y los compases. En un solo dice la nota o la técnica que suena. A la derecha con la cámara Baja; abajo en vertical, De frente y Desde arriba; en el bajo, solo tablatura. Sale igual en el video. Se apaga en Ajustes → Guitarra → "Acorde y tablatura al lado". Cuesta unos 0,5 ms por cuadro.
+- **Acordes** (`core/acordes.ts`): los saca de las notas, rasgueadas o arpegiadas, y corta al cambiar la forma de la mano o el compás.
+- **Mástil limpio:** fichas del ancho entre dos cuerdas con el número encima, solo la próxima nota de cada cuerda lleva número, anillos más chicos, y los nombres de las técnicas van en el panel (sin panel, al lado del mástil y de a uno).
+- **Cámara por zonas** (`guitarra3d/zonas.ts`): quieta donde se toca; cuando la mano cambia de lugar, espera a que suene la última nota y salta en 0,3 a 0,5 s.
+- **Intro antes de tocar:** el reloj del estudio y el video arrancan hasta 4,6 s antes de la primera nota (`Transport.entrada`, `Guitarra3D.entrada`); el audio del video lleva ese silencio delante.
+- **Volumen** general de 2 a 1,7 (−1,4 dB) en web, PC y celular.
+- La mano translúcida sigue apagada por defecto. Va con la zona donde se toca, pero **no** pone cada dedo en su traste: es una sola pose.
+- **Pruebas:** lint y tipos sin errores, 279 unitarias, 43 de Kotlin. De las 14 de Playwright de guitarra, instrumentos y exportar (escritorio, con `--use-angle=d3d11`), 11 pasaron en la tanda completa y 3 se quedaron sin tiempo con el equipo cargado (tres cámaras, abrir con guitarra o batería, menú en 3D); repetidas solas pasaron sin cambios. El resto de Playwright no se repitió con este cambio.
+- **Fluidez** (Intel HD 4600, 1440 × 900, tocando): 52 a 55 cuadros por segundo con el panel y 60 sin él. Con otros programas usando el procesador baja a unos 10.
+- Probado por Jacobo: vio el video anterior (audio "perfecto"); falta que vea este (0g).
+
 ### 2026-12-22 (noche) · Una canción completa con rasgueos, rasgueos legibles en 3D y versión 0.3.0
 - Pedido de Jacobo: "busca una canción para meterle en guitarra, completa, que rasguee y tal, a ver cómo se ve; mejóralo si es necesario, revisa bajo y batería igual, y si todo está bien, compila PC y celular, haz el push y que quede todo listo".
 - **"La casa del sol naciente"** (tradicional; arreglo propio en `scripts/demos-midi.mjs`): 92 s a 6/8, con arpegio, rasgueo, solo y rasgueo final. Hay versión de guitarra (729 notas), bajo (169) y batería (465); salen solas en la lista de piezas del estudio.

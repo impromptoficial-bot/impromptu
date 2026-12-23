@@ -4,7 +4,7 @@
  * limitador al final para que nada recorte. La usan el piano y guitarra/bajo/batería, al tocar
  * y al exportar (mismo sonido en el estudio y en el video).
  */
-export const VOLUMEN_EXTRA = 2; // ≈ +6 dB
+export const VOLUMEN_EXTRA = 1.7; // ≈ +4,6 dB ("bájale un poquito", Jacobo, 2026-12-23)
 
 /** Hasta aquí el sonido pasa intacto; de aquí al máximo se redondea. */
 const CODO = 0.8;

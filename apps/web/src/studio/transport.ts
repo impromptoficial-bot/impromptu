@@ -14,6 +14,11 @@ export class Transport {
   private _playing = false;
   private _speed = 1;
   duration = 0;
+  /**
+   * Segundos que se dejan antes del inicio al reproducir desde cero (la intro de la guitarra 3D:
+   * primero llega la guitarra y luego empieza a sonar). El reloj va de `-entrada` a 0.
+   */
+  entrada = 0;
   loop: LoopRange | null = null;
 
   private readonly listeners = new Set<() => void>();
@@ -74,6 +79,7 @@ export class Transport {
   play(): void {
     if (this._playing) return;
     if (this.anchorTime >= this.duration) this.anchorTime = this.loop?.start ?? 0;
+    if (this.anchorTime === 0 && !this.loop) this.anchorTime = -this.entrada;
     this.anchorClock = this.clock();
     this._playing = true;
     this.emit();

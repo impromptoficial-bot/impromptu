@@ -8,6 +8,22 @@ function fakeClock() {
 }
 
 describe('Transport', () => {
+  it('con entrada, reproducir desde cero arranca antes y no afecta seguir ni buscar', () => {
+    const c = fakeClock();
+    const t = new Transport(c.clock);
+    t.duration = 10;
+    t.entrada = 4;
+    t.play();
+    expect(t.now()).toBe(-4);
+    c.advance(5);
+    expect(t.now()).toBe(1);
+    t.pause();
+    t.play();
+    expect(t.now()).toBe(1);
+    t.seek(3);
+    expect(t.now()).toBe(3);
+  });
+
   it('avanza con el reloj y respeta la velocidad', () => {
     const c = fakeClock();
     const t = new Transport(c.clock);

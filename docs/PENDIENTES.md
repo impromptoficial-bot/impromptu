@@ -149,6 +149,7 @@ Con eso Claude sube las muestras y el modelo, y las apps los descargan la primer
 ## Lo que queda (resumen al 2026-11-17)
 
 ### Para que pruebe Jacobo
+0g. **Panel de acorde y tablatura, cámara e intro (2026-12-23, sin verificar por Jacobo):** ver los dos videos de "La casa del sol naciente" (con mano y sin mano) y decir si ya no se satura, si el panel se lee en el celular (vertical) y si la mano ayuda o estorba.
 0f. **Rasgueos en 3D y versión 0.3.0 (2026-12-22, sin verificar por Jacobo):** abrir "La casa del sol naciente" en guitarra, bajo y batería; que el acorde se lea y que las flechas ayuden a seguir el ritmo. Instalar la 0.3.0 encima de la 0.2.0 en la PC y en el celular y comprobar que las grabaciones siguen ahí.
 0c. **Guitarra 3D, repaso del 2026-12-22 (sin verificar por Jacobo):** que las notas caigan justo encima de su cuerda en las cuatro guitarras; que el metal, la madera y las cuerdas se vean reales; que se mueva fluido mientras suena; y exportar un video con "Guitarra en 3D" (la última vez, 214 s para 38 s de música, con el equipo ocupado). Ver si la cámara nueva, más cerca, queda a la distancia que quiere.
 0d. **Menú de ajustes por secciones (2026-12-22, sin verificar por Jacobo):** que encuentre cada cosa sin buscar; si alguna sección debería ir más arriba o abierta de entrada, decirlo. Y que las notas al aire (0) y el traste 1 se entiendan con la cejuela nueva.

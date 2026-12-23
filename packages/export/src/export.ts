@@ -63,6 +63,8 @@ export interface OpcionesVideo3D {
   neon: boolean;
   /** Flechas de rasgueo junto al mástil. */
   rasgueos: boolean;
+  /** Acorde y tablatura al lado (abajo en vertical). */
+  panel: boolean;
 }
 
 /** Lo que dibuja los cuadros: el visualizador o la guitarra 3D. */
@@ -72,12 +74,7 @@ interface Dibujante {
   destroy(): void;
 }
 
-async function guitarra3dParaVideo(
-  take: Take,
-  width: number,
-  height: number,
-  o: OpcionesVideo3D,
-): Promise<Dibujante> {
+async function guitarra3dParaVideo(take: Take, width: number, height: number, o: OpcionesVideo3D) {
   const { Guitarra3D } = await import('@impromptu/render/guitarra3d');
   const g = await Guitarra3D.create({ width, height, resolution: 1 });
 
@@ -85,6 +82,7 @@ async function guitarra3dParaVideo(
   g.setIntro(o.intro);
   g.setNeon(o.neon);
   g.setRasgueos(o.rasgueos);
+  g.setPanel(o.panel);
   await g.setModelo(o.modelo, o.base);
   await g.setMano(o.mano);
   g.setTake(take);
@@ -181,8 +179,10 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
         preserveDrawingBuffer: true,
         animaciones: false,
       });
-  const dibujante: Dibujante =
-    viz ?? (await guitarra3dParaVideo(take, width, height, opts.guitarra3d!));
+  const guitarra = opts.guitarra3d
+    ? await guitarra3dParaVideo(take, width, height, opts.guitarra3d)
+    : null;
+  const dibujante: Dibujante = (viz ?? guitarra)!;
   try {
     viz?.setTake(take);
     viz?.setSettings(opts.settings);
@@ -198,9 +198,11 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
     if (audioSource) output.addAudioTrack(audioSource);
     await output.start();
 
-    if (audioSource && audio) await audioSource.add(audio);
+    // La intro de la guitarra 3D va antes de que empiece la pieza.
+    const entrada = guitarra?.entrada ?? 0;
+    if (audioSource && audio) await audioSource.add(conSilencio(audio, entrada));
 
-    const total = frameCount(take.duration, fps);
+    const total = frameCount(take.duration + entrada, fps);
     const frames = opts.video ? await videoFrames(opts.video, total, fps) : null;
     viz?.setCalibration(opts.video?.calibration ?? null);
     for (let i = 0; i < total; i++) {
@@ -212,7 +214,7 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
         const frame = await frames.next(i);
         viz?.setVideoFrame(frame?.canvas ?? null, frame?.width ?? 0, frame?.height ?? 0);
       }
-      dibujante.render(frameTime(i, fps));
+      dibujante.render(frameTime(i, fps) - entrada);
       await video.add(frameTime(i, fps), 1 / fps);
       if (i % 15 === 0) opts.onProgress?.({ phase: 'video', value: i / total });
     }
@@ -230,6 +232,17 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
   } finally {
     dibujante.destroy();
   }
+}
+
+/** El mismo audio con `segundos` de silencio delante. */
+function conSilencio(audio: AudioBuffer, segundos: number): AudioBuffer {
+  const delante = Math.round(segundos * audio.sampleRate);
+  if (delante <= 0) return audio;
+  const { numberOfChannels, sampleRate } = audio;
+  const salida = new AudioBuffer({ numberOfChannels, sampleRate, length: audio.length + delante });
+  for (let c = 0; c < numberOfChannels; c++)
+    salida.copyToChannel(audio.getChannelData(c), c, delante);
+  return salida;
 }
 
 /** Cada cuánto (s de audio) el render offline se detiene a informar y a revisar si se canceló. */

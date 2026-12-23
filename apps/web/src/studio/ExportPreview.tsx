@@ -37,8 +37,8 @@ export function ExportPreview({ aspect }: { aspect: Aspect }) {
     const desde = Number.isFinite(primera) ? primera - 2 : 0;
     const inicio = performance.now();
     const opciones3d = opcionesVideo3D(settings, instrumento);
-    // Con la guitarra 3D se ve desde el segundo 0, para que se vea la intro de la cámara.
-    const desdeVideo = opciones3d ? 0 : desde;
+    // Con la guitarra 3D se ve desde la intro, que va antes de la primera nota.
+    let desdeVideo = opciones3d ? 0 : desde;
     const crear = opciones3d
       ? import('@impromptu/render/guitarra3d').then(async ({ Guitarra3D }) => {
           const g = await Guitarra3D.create({
@@ -50,9 +50,11 @@ export function ExportPreview({ aspect }: { aspect: Aspect }) {
           g.setIntro(opciones3d.intro);
           g.setNeon(opciones3d.neon);
           g.setRasgueos(opciones3d.rasgueos);
+          g.setPanel(opciones3d.panel);
           g.setTake(take);
           await g.setModelo(opciones3d.modelo, opciones3d.base);
           await g.setMano(opciones3d.mano);
+          desdeVideo = -g.entrada;
           return g;
         })
       : Visualizer.create({

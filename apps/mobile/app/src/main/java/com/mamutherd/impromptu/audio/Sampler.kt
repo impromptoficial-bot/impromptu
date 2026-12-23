@@ -235,6 +235,6 @@ class Limitador(tasa: Int = 48_000) {
 
     private companion object {
         const val UMBRAL = 0.1f // -20 dB
-        const val VOLUMEN_EXTRA = 2f // ≈ +6 dB
+        const val VOLUMEN_EXTRA = 1.7f // ≈ +4,6 dB, igual que la web
     }
 }

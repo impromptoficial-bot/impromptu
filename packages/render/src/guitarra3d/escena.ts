@@ -1,4 +1,10 @@
-import { AFINACIONES, asignarTrastes, beatGrid, conTecnicas } from '@impromptu/core';
+import {
+  AFINACIONES,
+  acordesDeGuitarra,
+  asignarTrastes,
+  beatGrid,
+  conTecnicas,
+} from '@impromptu/core';
 import type { NoteEvent, Take, Tecnica } from '@impromptu/core';
 import type { Object3D } from 'three';
 import {
@@ -22,7 +28,10 @@ import {
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  OrthographicCamera,
   PerspectiveCamera,
+  PlaneGeometry,
+  LinearFilter,
   PointLight,
   RingGeometry,
   Scene,
@@ -46,6 +55,9 @@ import { COLOR_CUERDA } from '../instrumentos';
 import { rasgueos } from '../rasgueo';
 import { destacado, golpeActual, marcarRepetidos } from './rasgueos3d';
 import type { Rasgueo3D } from './rasgueos3d';
+import { PanelAcordes, lugarPanel } from './panel';
+import { focoEn, zonasCamara } from './zonas';
+import type { ZonaCamara } from './zonas';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { alinear } from './alinear';
 import { leerRecorridos, puntoCuerda, radioCuerda, trazoCuerda, tuboCuerda } from './cuerdas';
@@ -114,6 +126,10 @@ const ENTORNO = 0.9;
 const POSE_GARRA = 1.2;
 /** Segundos que dura la intro de cámara. */
 const INTRO = 3.2;
+/** Segundos entre que la cámara llega y suena la primera nota: se ve la guitarra quieta y caer. */
+const RESPIRO = 1.4;
+/** Desde aquí (s antes de sonar) una nota que cae crece y muestra su número. */
+const CERCA = 1;
 /** Puntos a lo largo de la cinta de una técnica. */
 const SEG_CINTA = 24;
 const BLANCO = new Color(0xffffff);
@@ -163,9 +179,12 @@ export class Guitarra3D {
   private modelo: Object3D | null = null;
   private modeloId: ModeloGuitarra['id'] | null = null;
   private readonly modelos = new Map<string, ModeloListo>();
-  /** Forma de las notas: ficha para las pisadas y aro para las cuerdas al aire. */
-  private readonly ficha = new CylinderGeometry(0.0065, 0.0065, 0.003, 28);
-  private readonly aro = new TorusGeometry(0.0054, 0.0013, 12, 36).rotateX(Math.PI / 2);
+  /**
+   * Forma de las notas: ficha para las pisadas y aro para las cuerdas al aire. Del ancho que hay
+   * entre dos cuerdas: más grandes, en un acorde se tapaban entre sí (Jacobo, 2026-12-23).
+   */
+  private readonly ficha = new CylinderGeometry(0.0043, 0.0043, 0.0025, 28);
+  private readonly aro = new TorusGeometry(0.004, 0.0009, 12, 36).rotateX(Math.PI / 2);
   /** Ancho del mástil con el que se reparten las cuerdas (el del modelo, si hay uno). */
   private anchos: Anchos = ANCHOS_REALES;
   private cuerdas: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
@@ -206,6 +225,15 @@ export class Guitarra3D {
   private readonly pasoEscena: PasoEscena;
   private ritmo: Ritmo | null = null;
   private foco = 0.25;
+  private zonas: ZonaCamara[] = [];
+  /** Segundos antes del inicio de la pieza que ocupa la intro. */
+  private antes = 0;
+  /** Acorde y tablatura, dibujados encima del cuadro ya terminado. */
+  private readonly panel = new PanelAcordes();
+  private readonly escenaPanel = new Scene();
+  private readonly camaraPanel = new OrthographicCamera(0, 1, 0, -1, -1, 1);
+  private readonly hojaPanel: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  private verPanel = true;
   /** Por dónde van las cuerdas del modelo (vacío: rectas, como en la Sencilla). */
   private recorridos: Recorridos = [];
   private guias: { grupo: Group; anchos: Anchos } | null = null;
@@ -257,6 +285,11 @@ export class Guitarra3D {
     this.bloom = new UnrealBloomPass(new Vector2(opts.width, opts.height), 0.5, 0.35, 0.97);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+    this.hojaPanel = new Mesh(
+      new PlaneGeometry(1, 1),
+      new MeshBasicMaterial({ transparent: true, depthTest: false, toneMapped: false }),
+    );
+    this.escenaPanel.add(this.hojaPanel);
     this.resize(opts.width, opts.height);
   }
 
@@ -284,12 +317,8 @@ export class Guitarra3D {
     const conTraste = conTecnicas(
       asignarTrastes(originales, bajo ? AFINACIONES.bajo : AFINACIONES.estandar),
     );
-    const golpes = bajo
-      ? []
-      : rasgueos(
-          conTraste,
-          take ? beatGrid(take.tempoMap, take.timeSignature, take.duration + 2) : [],
-        );
+    const pulsos = take ? beatGrid(take.tempoMap, take.timeSignature, take.duration + 2) : [];
+    const golpes = bajo ? [] : rasgueos(conTraste, pulsos);
     const golpeDe = new Map(golpes.flatMap((g, i) => g.ids.map((id) => [id, i] as const)));
     const lista: NotaCuerda[] = [];
     for (const n of conTraste) {
@@ -322,6 +351,22 @@ export class Guitarra3D {
     this.golpes = marcarRepetidos(
       golpes.map((g, i) => ({ ...g, notas: lista.filter((n) => n.golpe === i) })),
     );
+    this.zonas = zonasCamara(
+      lista.map((n) => ({
+        start: n.start,
+        x: centroTraste(n.traste),
+        alAire: n.traste === 0,
+      })),
+    );
+    this.antes = Math.max(0, INTRO + RESPIRO - (lista[0]?.start ?? INTRO + RESPIRO));
+    this.panel.setDatos({
+      cuerdas,
+      afinacion: bajo ? AFINACIONES.bajo : AFINACIONES.estandar,
+      notas: lista,
+      acordes: bajo ? [] : acordesDeGuitarra(conTraste, AFINACIONES.estandar, pulsos),
+      golpes: this.golpes,
+      compases: pulsos.filter((b) => b.beat === 1).map((b) => b.time),
+    });
   }
 
   /**
@@ -480,9 +525,20 @@ export class Guitarra3D {
     this.neon.fuerza.value = on ? 1 : 0;
   }
 
-  /** Flechas de rasgueo (abajo o arriba) junto al mástil. */
+  /** Flechas de rasgueo (abajo o arriba): en la tablatura o, sin panel, junto al mástil. */
   setRasgueos(on: boolean): void {
     this.verFlechas = on;
+    this.panel.verFlechas = on;
+  }
+
+  /** Acorde y tablatura al lado (abajo en vertical). */
+  setPanel(on: boolean): void {
+    this.verPanel = on;
+  }
+
+  /** Segundos que la intro necesita antes del inicio de la pieza: el reloj arranca en `-entrada`. */
+  get entrada(): number {
+    return this.intro ? this.antes : 0;
   }
 
   /**
@@ -568,7 +624,7 @@ export class Guitarra3D {
   private moverMano(t: number): void {
     if (!this.mano?.visible) return;
     // De frente la cámara está tan cerca que la mano tapa las notas: ahí se vuelve más tenue.
-    if (this.fantasma) this.fantasma.opacity = this.camara === 'baja' ? 0.4 : 0.16;
+    if (this.fantasma) this.fantasma.opacity = this.camara === 'baja' ? 0.3 : 0.16;
     // El índice va en el traste más bajo que se pisa; el resto de los dedos cubre los siguientes.
     const objetivo = centroTraste(Math.max(1, this.manoTraste)) + 0.048;
     this.manoX += (objetivo - this.manoX) * this.seguir(0.12);
@@ -606,6 +662,55 @@ export class Guitarra3D {
     this.colocarCamara(t);
     if (this.ritmo) this.pasoEscena.suavizado = this.ritmo.suavizado(t, performance.now());
     this.composer.render();
+    this.dibujarPanel(t);
+  }
+
+  /** Cuánto de la intro va, de 0 a 1 (1 si no hay o ya pasó). */
+  private avanceIntro(t: number): number {
+    if (!this.intro) return 1;
+    return suave(Math.max(0, Math.min(1, (t + this.antes) / INTRO)));
+  }
+
+  private dibujarPanel(t: number): void {
+    // Aparece al final de la intro: primero se ve la guitarra sola.
+    const alfa = Math.max(0, (this.avanceIntro(t) - 0.8) / 0.2);
+    if (!this.verPanel || alfa === 0 || this.panel.vacio) return;
+    const ancho = this.renderer.domElement.width;
+    const alto = this.renderer.domElement.height;
+    const c = lugarPanel(this.camera.aspect, this.camara);
+    const material = this.hojaPanel.material;
+    if (this.panel.medir(ancho * c.w, alto * c.h) || !material.map) {
+      material.map?.dispose();
+      material.map = new CanvasTexture(this.panel.lienzo);
+      material.map.colorSpace = SRGBColorSpace;
+      material.map.generateMipmaps = false;
+      material.map.minFilter = LinearFilter;
+      material.needsUpdate = true;
+    }
+    this.panel.dibujar(t);
+    material.map.needsUpdate = true;
+    material.opacity = alfa;
+    this.hojaPanel.scale.set(c.w, c.h, 1);
+    this.hojaPanel.position.set(c.x + c.w / 2, -(c.y + c.h / 2), 0);
+    this.renderer.setRenderTarget(null);
+    this.renderer.autoClear = false;
+    this.renderer.render(this.escenaPanel, this.camaraPanel);
+    this.renderer.autoClear = true;
+  }
+
+  /** Corre la imagen para que el mástil quede en el espacio que deja libre el panel. */
+  private hacerLugar(k: number): void {
+    const ancho = this.renderer.domElement.width;
+    const alto = this.renderer.domElement.height;
+    if (!this.verPanel || this.panel.vacio) {
+      this.camera.clearViewOffset();
+      return;
+    }
+    const c = lugarPanel(this.camera.aspect, this.camara);
+    const abajo = c.y > 0.5;
+    const dx = abajo ? 0 : c.w * 0.42 * k;
+    const dy = abajo ? c.h * 0.42 * k : 0;
+    this.camera.setViewOffset(ancho, alto, dx * ancho, dy * alto, ancho, alto);
   }
 
   destroy(): void {
@@ -614,6 +719,9 @@ export class Guitarra3D {
     this.ficha.dispose();
     this.aro.dispose();
     this.scene.environment?.dispose();
+    this.hojaPanel.material.map?.dispose();
+    this.hojaPanel.material.dispose();
+    this.hojaPanel.geometry.dispose();
     this.renderer.dispose();
     for (const tex of this.texturasNumero.values()) tex.dispose();
     for (const tex of this.texturasEtiqueta.values()) tex.dispose();
@@ -848,12 +956,12 @@ export class Guitarra3D {
     }
     // Cuerda que suena → desde dónde vibra (traste pisado) y cuándo empezó.
     const sonando = new Map<number, { x: number; desde: number }>();
-    // La cámara baja mira de más lejos que las otras: sus fichas van un poco más grandes.
-    const esc = this.camara === 'baja' ? 1.1 : 1;
+    const esc = 1;
+    /** Cuerdas que ya tienen una nota por llegar con su número (solo la próxima lo lleva). */
+    const conNumero = new Set<number>();
+    let tecnicaVista = false;
     let usadas = 0;
     let pisados = Infinity;
-    let suma = 0;
-    let cuantas = 0;
     const actual = golpeActual(this.golpes, t);
     const ventana = this.ventanaRasgueo();
     for (let i = Math.max(0, lo - 40); i < this.notas.length && usadas < MAX_NOTAS; i++) {
@@ -862,18 +970,28 @@ export class Guitarra3D {
       if (n.end < t - 0.3) continue;
       // Desde arriba la altura no se ve: los golpes repetidos se amontonarían sobre el acorde.
       if (n.golpe !== undefined && n.start > t + ventana && this.golpes[n.golpe]!.repite) continue;
+      const falta = n.start - t;
       const p = posicionNota(n.cuerda, n.traste, this.numCuerdas, this.anchos);
       const v = this.nota(usadas++);
       // Un rasgueo que repite el acorde cae pequeño y sin número: la forma ya está en el mástil.
       const grande = n.golpe === undefined || destacado(this.golpes, n.golpe, actual);
-      v.disco.scale.setScalar(grande ? esc : esc * 0.5);
+      // Lejos es solo un punto de color; al acercarse crece y muestra el número.
+      const llega = falta <= 0 ? 1 : suave(Math.max(0, Math.min(1, (CERCA + 0.4 - falta) / 0.5)));
+      const tamano = grande ? esc * (0.6 + 0.4 * llega) : esc * 0.5;
+      const proxima = falta > 0 && falta < CERCA && !conNumero.has(n.cuerda);
+      if (proxima && grande) conNumero.add(n.cuerda);
+      v.disco.scale.setScalar(tamano);
       // Al aire no se pisa nada: un aro sobre la cejuela, no una ficha dentro de un traste.
       v.disco.geometry = n.traste > 0 ? this.ficha : this.aro;
-      v.numero.scale.set(0.012 * esc, 0.012 * esc, 1);
+      v.numero.scale.set(0.0092 * esc, 0.0092 * esc, 1);
+      v.numero.renderOrder = 50 - Math.max(0, falta) * 10;
       const color = new Color(COLOR_CUERDA[n.cuerda - 1] ?? '#ffffff');
-      const falta = n.start - t;
-      this.tecnica(v, n, t, color, esc);
-      if (n.traste > 0 && falta < 0.25 && n.end > t) {
+      // Con el panel el nombre de la técnica se lee ahí; sin él, uno solo a la vez.
+      const nombrar = !this.verPanel && !tecnicaVista;
+      if (this.tecnica(v, n, t, color, esc, nombrar)) tecnicaVista = true;
+      // La mano va con la cámara: tampoco se adelanta a la zona siguiente.
+      const aqui = falta <= 0 || Math.abs(p.x - this.foco) < 0.09;
+      if (n.traste > 0 && falta < 0.25 && n.end > t && aqui) {
         pisados = Math.min(pisados, n.traste);
         if (falta <= 0) this.ultimoGolpe = Math.max(this.ultimoGolpe, n.start);
       }
@@ -893,23 +1011,24 @@ export class Guitarra3D {
         v.disco.material.emissive.copy(color);
         v.disco.material.emissiveIntensity = 0.35;
         v.disco.visible = true;
-        v.numero.position.set(p.x, y + 0.012 * esc, p.z);
+        v.numero.position.set(p.x, y + 0.0015, p.z);
+        v.numero.material.color.copy(color);
         v.numero.material.map = this.texturaNumero(n.traste);
-        v.numero.visible = grande;
+        v.numero.visible = grande && proxima;
         // Estela de luz hacia arriba.
         const largo = Math.min(0.035, ALTURA_CAIDA - (y - 0.006));
         v.estela.scale.set(1, Math.max(0.001, largo) / 0.1, 1);
         v.estela.position.set(p.x, y + largo / 2, p.z);
         v.estela.material.color.copy(color);
-        v.estela.material.opacity = 0.22;
+        v.estela.material.opacity = 0.16;
         v.estela.visible = grande && largo > 0.005;
         // Anillo en el traste que se cierra cuando la nota está por llegar.
         const k = 1 - Math.min(1, falta / 0.8);
-        v.anillo.visible = grande && k > 0;
+        v.anillo.visible = grande && proxima && k > 0;
         v.anillo.position.set(p.x, 0.0035, p.z);
-        v.anillo.scale.setScalar((2.4 - 1.4 * k) * esc);
+        v.anillo.scale.setScalar((1.9 - 0.9 * k) * esc);
         v.anillo.material.color.copy(color);
-        v.anillo.material.opacity = 0.9 * k;
+        v.anillo.material.opacity = 0.7 * k;
       } else {
         // Sonando: la nota queda encendida sobre el traste y la cuerda se prende.
         const vive = n.end > t;
@@ -925,7 +1044,8 @@ export class Guitarra3D {
         v.disco.material.emissive.copy(color);
         v.disco.material.emissiveIntensity = 0.38 * apaga;
         v.disco.visible = apaga > 0;
-        v.numero.position.set(p.x + corrido.x, 0.006 + 0.012 * esc, p.z + corrido.z);
+        v.numero.position.set(p.x + corrido.x, 0.0075, p.z + corrido.z);
+        v.numero.material.color.copy(color);
         v.numero.material.map = this.texturaNumero(n.traste);
         v.numero.visible = grande && apaga > 0;
         v.estela.visible = false;
@@ -934,14 +1054,10 @@ export class Guitarra3D {
         const sinGolpe = n.desde !== undefined;
         v.anillo.visible = onda < 1 && !sinGolpe;
         v.anillo.position.set(p.x, 0.0035, p.z);
-        v.anillo.scale.setScalar((1 + onda * (n.tecnica === 'tap' ? 3.5 : 2.5)) * esc);
+        v.anillo.scale.setScalar((1 + onda * (n.tecnica === 'tap' ? 2.4 : 1.4)) * esc);
         v.anillo.material.color.copy(n.tecnica === 'tap' ? BLANCO : color);
         // Seis ondas a la vez taparían el acorde: en un rasgueo van tenues.
         v.anillo.material.opacity = (n.golpe === undefined ? 0.9 : 0.35) * (1 - onda);
-      }
-      if (falta < 1.5) {
-        suma += p.x;
-        cuantas++;
       }
     }
     for (let i = usadas; i < this.visibles.length; i++) {
@@ -965,12 +1081,14 @@ export class Guitarra3D {
       this.vibrar(i + 1, suena.x, amplitud, t);
     });
     if (Number.isFinite(pisados)) this.manoTraste = pisados;
-    // La cámara sigue la zona del mástil donde se está tocando.
-    if (cuantas > 0) this.foco += (suma / cuantas - this.foco) * this.seguir(0.04);
+    // Quieta donde se toca; salta cuando ya sonó la última nota de la zona.
+    this.foco = focoEn(this.zonas, t) ?? this.foco;
   }
 
   /** Con cuánta anticipación se ven los rasgueos (desde arriba solo el que viene). */
   private ventanaRasgueo(): number {
+    // El ritmo del rasgueo se lee en la tablatura: sobre el mástil cae solo el golpe que viene.
+    if (this.verPanel) return 0.6;
     return this.camara === 'arriba' ? 0.3 : VENTANA;
   }
 
@@ -982,7 +1100,8 @@ export class Guitarra3D {
     let usadas = 0;
     const ventana = this.ventanaRasgueo();
     const z = -(this.anchos[1] / 2 + 0.016);
-    for (let i = desde; this.verFlechas && i < this.golpes.length; i++) {
+    const ver = this.verFlechas && !this.verPanel;
+    for (let i = desde; ver && i < this.golpes.length; i++) {
       const g = this.golpes[i]!;
       const falta = g.time - t;
       if (falta > ventana) break;
@@ -1019,7 +1138,7 @@ export class Guitarra3D {
         new MeshBasicMaterial({ transparent: true, depthWrite: false }),
       );
       const anillo = new Mesh(
-        new RingGeometry(0.0072, 0.0092, 40),
+        new RingGeometry(0.0052, 0.0062, 40),
         new MeshBasicMaterial({ transparent: true, depthWrite: false, side: 2 }),
       );
       anillo.rotation.x = -Math.PI / 2;
@@ -1075,27 +1194,34 @@ export class Guitarra3D {
    * - slide: riel con flecha por la cuerda, del traste de antes al nuevo;
    * - hammer y pull: arco de la nota anterior a esta, sin golpe de púa (es la misma pulsación);
    * - tap: anillo blanco grande (lo pisa la otra mano).
-   * Todo con el nombre de la técnica sobre la nota, desde poco antes de que llegue.
+   * El nombre va en el panel o, sin él, al lado del mástil. Devuelve si la técnica se está viendo.
    */
-  private tecnica(v: NotaVisible, n: NotaCuerda, t: number, color: Color, esc: number): void {
+  private tecnica(
+    v: NotaVisible,
+    n: NotaCuerda,
+    t: number,
+    color: Color,
+    esc: number,
+    nombrar: boolean,
+  ): boolean {
     const falta = n.start - t;
     const ventana = falta < 1.1 && t < n.end + 0.25;
     if (!n.tecnica || !ventana) {
       v.etiqueta.visible = v.cinta.visible = false;
-      return;
+      return false;
     }
     const aparece = Math.min(1, (1.1 - falta) / 0.3);
     const apaga = t > n.end ? Math.max(0, 1 - (t - n.end) / 0.25) : 1;
     const alfa = Math.max(0, Math.min(aparece, apaga));
     const p = posicionNota(n.cuerda, n.traste, this.numCuerdas, this.anchos);
-    // Etiqueta sobre el lugar de llegada.
+    // Etiqueta afuera del mástil, del lado de las agudas: encima tapaba los números.
     const texto = nombreTecnica(n);
     v.etiqueta.material.map = this.texturaEtiqueta(texto);
     v.etiqueta.material.opacity = alfa;
     const ancho = 0.019 * esc * (0.6 + texto.length * 0.23);
     v.etiqueta.scale.set(ancho, 0.0135 * esc, 1);
-    v.etiqueta.position.set(p.x, 0.006 + 0.03 * esc, p.z);
-    v.etiqueta.visible = alfa > 0;
+    v.etiqueta.position.set(p.x, 0.008, anchoEn(p.x, this.anchos) / 2 + 0.016);
+    v.etiqueta.visible = nombrar && alfa > 0;
     // Cinta.
     const puntos: Vector3[] = [];
     let anchoCinta = 0.0017 * esc;
@@ -1123,13 +1249,14 @@ export class Guitarra3D {
     }
     if (puntos.length === 0) {
       v.cinta.visible = false;
-      return;
+      return true;
     }
     trazarCinta(v.cinta.geometry, puntos, anchoCinta);
     // Más clara que la cuerda, para que se lea sobre maderas claras y oscuras.
     v.cinta.material.color.copy(color).lerp(BLANCO, 0.35);
     v.cinta.material.opacity = alfa;
     v.cinta.visible = alfa > 0;
+    return true;
   }
 
   /** Nombre de la técnica en una pastilla oscura (una textura por texto). */
@@ -1189,25 +1316,25 @@ export class Guitarra3D {
     return tex;
   }
 
-  /** Número del traste en un círculo claro (se dibuja una vez por número). */
+  /** Número del traste en un disco blanco que se tiñe con el color de la cuerda. */
   private texturaNumero(traste: number): CanvasTexture {
     let tex = this.texturasNumero.get(traste);
     if (!tex) {
       const c = document.createElement('canvas');
-      c.width = c.height = 64;
+      c.width = c.height = 128;
       const ctx = c.getContext('2d')!;
-      ctx.fillStyle = 'rgba(12,8,20,0.85)';
-      ctx.beginPath();
-      ctx.arc(32, 32, 28, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-      ctx.stroke();
       ctx.fillStyle = '#ffffff';
-      ctx.font = `600 ${traste > 9 ? 26 : 32}px Archivo, system-ui, sans-serif`;
+      ctx.beginPath();
+      ctx.arc(64, 64, 58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = '#14100a';
+      ctx.stroke();
+      ctx.fillStyle = '#14100a';
+      ctx.font = `700 ${traste > 9 ? 66 : 84}px Archivo, system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(traste), 32, 34);
+      ctx.fillText(String(traste), 64, 69);
       tex = new CanvasTexture(c);
       tex.colorSpace = SRGBColorSpace;
       this.texturasNumero.set(traste, tex);
@@ -1226,8 +1353,8 @@ export class Guitarra3D {
       // mano y se queda cerca, para que se lean los números ("está muy lejos", 2026-12-22): la
       // zona donde se toca va hacia la mitad y encima queda lugar para ver caer las notas.
       const x = Math.min(0.515, f);
-      const cerca = this.camera.aspect < 1 ? 0.6 : 0.5;
-      const alto = 0.04;
+      const cerca = this.camera.aspect < 1 ? 0.52 : 0.42;
+      const alto = 0.058;
       this.camera.position.set(x + 0.505 * cerca, alto + 0.66 * cerca, -0.02 - 0.07 * cerca);
       mira.set(x, alto, -0.02 * cerca);
     } else if (this.camara === 'frente') {
@@ -1237,8 +1364,10 @@ export class Guitarra3D {
     }
     // Intro (como Whammy): la guitarra flota en el espacio y la cámara llega desde lejos, rodeándola,
     // hasta donde se toca. Depende solo del tiempo de la pieza: sale igual en el video exportado.
-    if (this.intro && t >= 0 && t < INTRO) {
-      const e = suave(t / INTRO);
+    // Va antes de la primera nota: "la guitarra debería aparecer primero y luego comenzar a tocar".
+    const e = this.avanceIntro(t);
+    this.hacerLugar(e);
+    if (e < 1) {
       const desde = new Vector3(-0.25, 0.42, 1.05);
       const mirarDesde = new Vector3(0.45, -0.02, 0);
       const fin = this.camera.position.clone();

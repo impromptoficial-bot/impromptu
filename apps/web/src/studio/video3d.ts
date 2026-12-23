@@ -21,5 +21,6 @@ export function opcionesVideo3D(
     mano: show.mano3d === true,
     neon: show.neon3d !== false,
     rasgueos: show.strums !== false,
+    panel: show.panel3d !== false,
   };
 }
