@@ -22,7 +22,12 @@ export function leerRecorridos(raiz: Object3D): Recorridos {
     if (puntos.length < 2) return [];
     salida.push(puntos);
   }
-  return salida;
+  return ordenarRecorridos(salida);
+}
+
+/** De la 1.ª a la 6.ª cuerda como en `cuerdaZ` (la aguda en z negativo), venga como venga el modelo. */
+export function ordenarRecorridos(r: Vector3[][]): Vector3[][] {
+  return [...r].sort((a, b) => a[a.length - 1]!.z - b[b.length - 1]!.z);
 }
 
 /**

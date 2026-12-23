@@ -85,6 +85,12 @@
 - Causa: la hoja le pasaba la afinación de la guitarra también al bajo; la nota más grave del bajo no cabe en una guitarra.
 - Arreglo y prueba: el bajo usa su afinación (4 cuerdas); prueba `bajo: tablatura de 4 cuerdas…` en `packages/notation/src/instrumentos.test.ts`. Verificado con captura (`test-results/capturas/tab-bajo.png`).
 
+### BUG-012 · Las cuerdas de la guitarra 3D iban al revés
+- Dónde: web y PC, `packages/render/src/guitarra3d/geometria.ts` (`cuerdaZ`). Desde el pedido 63.
+- Cómo reproducir: con la cámara Baja o Desde arriba y el clavijero arriba, la 1.ª cuerda (aguda) salía a la izquierda, del lado de las clavijas; las tres guitarras son de diestro, donde ahí va la 6.ª. El acorde en el mástil quedaba en espejo respecto al diagrama del panel.
+- Causa: la 1.ª cuerda se puso del lado z positivo.
+- Arreglo y prueba: `cuerdaZ` con la aguda en z negativo, los recorridos del modelo ordenados igual (`ordenarRecorridos`), y bends, púa, flechas y etiquetas del lado que toca. Pruebas: `geometria.test.ts` y `cuerdas.test.ts`; capturas de los tres modelos y del bajo desde arriba.
+
 ### BUG-011 · El sonido recortaba en los ataques de la guitarra
 - Dónde: web y PC, `packages/audio/src/maestro.ts` (en vivo y en el video exportado). Desde el pedido 32.
 - Cómo reproducir: exportar "La casa del sol naciente" o "Guitarra arpegios" y medir el audio: picos de 1,43 y 1,57 veces el máximo, y un 0,25–0,29 % de las muestras recortadas.

@@ -33,12 +33,12 @@ describe('medidas de la guitarra 3D (pedido 63)', () => {
     expect(centroTraste(0)).toBeGreaterThanOrEqual(-GRUESO_CEJUELA);
   });
 
-  it('las cuerdas caben en el diapasón y la 1 va del lado positivo', () => {
+  it('las cuerdas caben en el diapasón y la 1 va del lado negativo (guitarra de diestro)', () => {
     for (const x of [0, 0.2, 0.45]) {
       const mitad = anchoEn(x) / 2;
-      expect(cuerdaZ(1, 6, x)).toBeGreaterThan(0);
-      expect(cuerdaZ(1, 6, x)).toBeLessThan(mitad);
-      expect(cuerdaZ(6, 6, x)).toBeGreaterThan(-mitad);
+      expect(cuerdaZ(1, 6, x)).toBeLessThan(0);
+      expect(cuerdaZ(1, 6, x)).toBeGreaterThan(-mitad);
+      expect(cuerdaZ(6, 6, x)).toBeLessThan(mitad);
       expect(cuerdaZ(1, 4, x)).toBeCloseTo(-cuerdaZ(4, 4, x), 9);
     }
   });

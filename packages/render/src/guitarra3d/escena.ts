@@ -623,7 +623,7 @@ export class Guitarra3D {
     const objetivo = cuerdaZ(this.puaCuerda, this.numCuerdas, x, this.anchos);
     const g = Math.min(1, Math.max(0, (t - this.puaGolpe) / 0.12));
     // Antes del golpe espera a un lado de la cuerda; al pulsar la cruza (abajo o arriba, alternado).
-    const cruce = (suave(g) - 0.5) * 0.009 * this.puaSentido;
+    const cruce = (0.5 - suave(g)) * 0.009 * this.puaSentido;
     this.puaZ += (objetivo - this.puaZ) * this.seguir(0.3);
     const hunde = Math.sin(Math.PI * g) * 0.002;
     pua.position.set(x, 0.0035 - hunde, this.puaZ + cruce);
@@ -824,7 +824,8 @@ export class Guitarra3D {
       l.position.set(x, -0.009, z - 0.034);
       this.piezas.add(p, b, e, l);
       // Tramo de cuerda de la cejuela al poste.
-      const z0 = cuerdaZ(s, this.numCuerdas, 0, this.anchos);
+      // Las piezas se dibujan del otro lado y al final se reflejan (ver `piezas.scale`).
+      const z0 = -cuerdaZ(s, this.numCuerdas, 0, this.anchos);
       const largo = Math.hypot(x, z - z0);
       const tramo = new Mesh(
         new CylinderGeometry(0.00045 + s * 0.00012, 0.00045 + s * 0.00012, largo, 6),
@@ -853,6 +854,8 @@ export class Guitarra3D {
     );
     cuerpo.rotation.x = Math.PI / 2;
     cuerpo.position.set(trasteX(16), -0.008, 0);
+    // El cuerpo ya está dibujado de diestro: se compensa el reflejo de `piezas`.
+    cuerpo.scale.y = -1;
     this.piezas.add(cuerpo);
     // Dos pastillas y el puente: lo que hace que el cuerpo se lea como guitarra eléctrica.
     const negro = new MeshStandardMaterial({ color: 0x111111, roughness: 0.45 });
@@ -864,6 +867,8 @@ export class Guitarra3D {
     const puente = new Mesh(new BoxGeometry(0.03, 0.009, 0.08), metal);
     puente.position.set(ESCALA + 0.012, 0.0005, 0);
     this.piezas.add(puente);
+    // Guitarra de diestro: con el clavijero arriba, las graves y sus clavijas a la izquierda.
+    this.piezas.scale.z = -1;
 
     this.construirCuerdas();
   }
@@ -1111,7 +1116,7 @@ export class Guitarra3D {
   private actualizarFlechas(t: number, desde: number, esc: number): void {
     let usadas = 0;
     const ventana = this.ventanaRasgueo();
-    const z = -(this.anchos[1] / 2 + 0.016);
+    const z = this.anchos[1] / 2 + 0.016;
     const ver = this.verFlechas && !this.verPanel;
     for (let i = desde; ver && i < this.golpes.length; i++) {
       const g = this.golpes[i]!;
@@ -1187,7 +1192,7 @@ export class Guitarra3D {
     const dur = Math.max(0.05, n.end - n.start);
     if (n.tecnica === 'bend') {
       const k = suave(Math.min(1, (t - n.start) / (dur * 0.4)));
-      const lado = n.cuerda <= 3 ? -1 : 1;
+      const lado = n.cuerda <= 3 ? 1 : -1;
       return { x: 0, z: lado * desplazamientoBend(n.bend) * k };
     }
     if (n.hacia !== undefined && n.llega !== undefined) {
@@ -1232,13 +1237,13 @@ export class Guitarra3D {
     v.etiqueta.material.opacity = alfa;
     const ancho = 0.019 * esc * (0.6 + texto.length * 0.23);
     v.etiqueta.scale.set(ancho, 0.0135 * esc, 1);
-    v.etiqueta.position.set(p.x, 0.008, anchoEn(p.x, this.anchos) / 2 + 0.016);
+    v.etiqueta.position.set(p.x, 0.008, -anchoEn(p.x, this.anchos) / 2 - 0.016);
     v.etiqueta.visible = nombrar && alfa > 0;
     // Cinta.
     const puntos: Vector3[] = [];
     let anchoCinta = 0.0017 * esc;
     if (n.tecnica === 'bend') {
-      const lado = n.cuerda <= 3 ? -1 : 1;
+      const lado = n.cuerda <= 3 ? 1 : -1;
       const d = desplazamientoBend(n.bend) + 0.004;
       for (let k = 0; k < SEG_CINTA; k++) {
         const u = k / (SEG_CINTA - 1);

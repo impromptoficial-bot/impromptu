@@ -36,8 +36,10 @@ export function anchoEn(x: number, anchos: Anchos = ANCHOS_REALES): number {
 }
 
 /**
- * Posición de la cuerda a lo ancho (z), con la 1 (la más aguda) del lado positivo. Las cuerdas
- * ocupan el 84 % del ancho y se abren hacia el puente, como en una guitarra de verdad.
+ * Posición de la cuerda a lo ancho (z), con la 1 (la más aguda) del lado negativo: con el clavijero
+ * arriba la grave queda a la izquierda, como en una guitarra de diestro y en los diagramas de
+ * acordes (BUG-012: estaba al revés). Las cuerdas ocupan el 84 % del ancho y se abren hacia el
+ * puente.
  */
 export function cuerdaZ(
   cuerda: number,
@@ -47,7 +49,7 @@ export function cuerdaZ(
 ): number {
   const uso = anchoEn(Math.max(0, x), anchos) * 0.84;
   const paso = uso / (cuerdas - 1);
-  return uso / 2 - (cuerda - 1) * paso;
+  return (cuerda - 1) * paso - uso / 2;
 }
 
 /** Dónde se ve una nota sobre el diapasón: el traste que se pisa y su cuerda. */
