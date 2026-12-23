@@ -46,6 +46,21 @@ export const THEMES: Readonly<Record<string, Theme>> = {
     label: 0xa89c84,
     notes: { right: '#D4AF6A', left: '#A8392F', unassigned: '#B8A88A' },
   },
+  // DESIGN §2: casi negro, para que las notas sean la única luz (estilos listos del piano).
+  medianoche: {
+    id: 'medianoche',
+    name: 'Medianoche',
+    background: 0x050609,
+    whiteKey: 0xe9ebf2,
+    whiteKeyEdge: 0x8d93a3,
+    blackKey: 0x0d0e13,
+    keyLine: 0x2b3042,
+    guide: 0x1b1e28,
+    pedal: 0x8fb4ff,
+    pedalTrack: 0x171a23,
+    label: 0x8a90a0,
+    notes: { right: '#8FB4FF', left: '#EFE8D8', unassigned: '#8D93A3' },
+  },
   // Pedido 64 (captura de Westworld de Jacobo): fondo gris claro, notas oscuras y las teclas
   // encendidas en rojo (derecha) o azul (izquierda). Va con el estilo de nota "Claro".
   claro: {

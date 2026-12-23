@@ -14,6 +14,20 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-23 · Piano: luz de verdad, polvo en hilos y editor de efectos (sin verificar por Jacobo)
+- Pedido: "revisa los efectos de las teclas de piano, yo pienso en SeeMusic, los efectos y el editor de efectos que tiene".
+- Hecho (web y PC; el celular todavía no lo tiene):
+  - **Resplandor** (`packages/render/src/resplandor.ts`): las notas y la luz de las teclas alumbran el aire. Se dibuja a un cuarto de tamaño y se difumina, por eso cuesta poco.
+  - **Polvo de luz** (`polvo.ts`): hilos de puntos que suben de la tecla y se enredan, en vez del humo en nube. Sale solo del tiempo, igual en vivo y en el video.
+  - **Teclado:** la luz se abre en abanico sobre las teclas vecinas, el resto queda en penumbra y la línea de golpe son dos hilos que se cruzan.
+  - **Editor** (Ajustes → Estilos y Efectos): ocho estilos de un toque (Ámbar, Neón rosa, Esmeralda, Aurora, Oro, Diamante, Chispa azul, Limpio), barras de resplandor, penumbra, línea de luz, altura y remolino del polvo, y estilos propios que se guardan en el equipo y se borran.
+  - Tema de fondo "Medianoche", que DESIGN ya nombraba.
+  - Guitarra, bajo y batería planos también usan el polvo nuevo; el resplandor y la penumbra son solo del piano.
+- Encontrado al revisar: con la prueba de 2.000 notas la pantalla se quemaba en blanco e iba a 7 fps. Ver BUG-013.
+- Fps medidos en el equipo de Jacobo (i5-4300M, Intel HD 4600, ventana 1920×1000): pieza normal, 60 sin efectos y entre 49 y 59 con todo encendido, según la medición. Con 2.000 notas a la vez, 22 con notas planas y sin efectos, y entre 9 y 12 con todo: **no llega a la meta de 60 fps**; ahí limita la tarjeta gráfica.
+- Pruebas: lint, tipos y 317 unitarias en verde. En el navegador, escritorio con tarjeta gráfica: `efectos-piano` 1 de 1, `exportar` 5 de 5, `instrumentos` 7 de 7 y `fase11` 10 de 10. `fase11` "números de traste" fallaba con el equipo cargado porque la pieza (8 s) se acababa antes de pausar; ahora va a media velocidad. Capturas miradas: piano horizontal y vertical, guitarra y batería planas, y el panel de estilos.
+- No se hizo: llevar estos efectos al celular.
+
 ### 2026-12-23 · Batería en 3D (sin verificar por Jacobo)
 - Pedido: "sigue mirando la batería, quizá se pueda ver mejor".
 - Hecho (web y PC; el celular no tiene vista 3D):

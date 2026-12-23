@@ -1,4 +1,15 @@
-import type { Container } from 'pixi.js';
+import type { Container, Graphics } from 'pixi.js';
+
+/**
+ * Borra un dibujo solo si tiene algo: tocar cualquier `Graphics`, aunque ya esté vacío, obliga a
+ * PixiJS a rearmar su grupo entero (con 2.000 notas, casi la mitad del cuadro).
+ */
+export function limpiar(g: Graphics): void {
+  if (g.context.instructions.length > 0) g.clear();
+}
+
+/** Los que sobran se esconden de a tantos. */
+const TANDA = 32;
 
 /** Grupo de objetos reutilizables: nada se crea ni se destruye por cuadro (BUGS B-013). */
 export class Pool<T extends Container> {
@@ -18,11 +29,20 @@ export class Pool<T extends Container> {
       this.items.push(item);
       this.parent.addChild(item);
     }
-    item.visible = true;
+    if (!item.visible) item.visible = true;
     this.used++;
     return item;
   }
+  /**
+   * Esconder o mostrar uno solo obliga a PixiJS a rearmar toda la escena. Los pocos que sobran en la
+   * tanda se quedan fuera del cuadro (quien los pide siempre les pone posición) y el resto se esconde.
+   */
   end() {
-    for (let i = this.used; i < this.items.length; i++) this.items[i]!.visible = false;
+    const hasta = Math.ceil(this.used / TANDA) * TANDA;
+    for (let i = this.used; i < this.items.length; i++) {
+      const item = this.items[i]!;
+      if (i < hasta) item.position.set(-1e5, -1e5);
+      if (item.visible !== i < hasta) item.visible = i < hasta;
+    }
   }
 }

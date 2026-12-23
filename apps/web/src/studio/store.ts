@@ -3,7 +3,7 @@ import type { Instrument, Take } from '@impromptu/core';
 import type { HandSize } from '@impromptu/practice';
 import { autoAssign, hasNoHands } from './edit';
 import { DEFAULT_SETTINGS, instrumentoDe } from '@impromptu/render';
-import type { VisualSettings } from '@impromptu/render';
+import type { EstiloListo, EstiloVisual, VisualSettings } from '@impromptu/render';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { attachTakeAudio, useOwnAudio } from './ownAudio';
@@ -61,6 +61,10 @@ interface StudioState {
   speed: number;
   open: (take: Take, notices?: string[]) => void;
   setSettings: (patch: Partial<VisualSettings>) => void;
+  /** Estilos guardados por el usuario (editor de efectos). */
+  estilosPropios: EstiloListo[];
+  guardarEstilo: (nombre: string, visual: EstiloVisual) => void;
+  borrarEstilo: (id: string) => void;
   setAspect: (aspect: Aspect) => void;
   setKeyboard: (mode: KeyboardMode) => void;
   setView: (view: View) => void;
@@ -154,6 +158,19 @@ export const useStudio = create<StudioState>()(
         });
       },
       setSettings: (patch) => set({ settings: { ...get().settings, ...patch } }),
+      estilosPropios: [],
+      guardarEstilo: (nombre, visual) => {
+        const otros = get().estilosPropios;
+        const limpio = nombre.trim() || `Mi estilo ${otros.length + 1}`;
+        // Con el mismo nombre se reemplaza: es la manera de corregir uno guardado.
+        const previo = otros.find((e) => e.nombre === limpio);
+        const nuevo = { id: previo?.id ?? crypto.randomUUID(), nombre: limpio, visual };
+        set({
+          estilosPropios: previo ? otros.map((e) => (e === previo ? nuevo : e)) : [...otros, nuevo],
+        });
+      },
+      borrarEstilo: (id) =>
+        set({ estilosPropios: get().estilosPropios.filter((e) => e.id !== id) }),
       setAspect: (aspect) => set({ aspect }),
       setKeyboard: (keyboard) => {
         const take = get().take;
@@ -212,6 +229,7 @@ export const useStudio = create<StudioState>()(
       },
       partialize: (s) => ({
         settings: s.settings,
+        estilosPropios: s.estilosPropios,
         aspect: s.aspect,
         keyboard: s.keyboard,
         handSize: s.handSize,

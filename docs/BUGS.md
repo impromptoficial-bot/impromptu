@@ -85,6 +85,14 @@
 - Causa: la hoja le pasaba la afinación de la guitarra también al bajo; la nota más grave del bajo no cabe en una guitarra.
 - Arreglo y prueba: el bajo usa su afinación (4 cuerdas); prueba `bajo: tablatura de 4 cuerdas…` en `packages/notation/src/instrumentos.test.ts`. Verificado con captura (`test-results/capturas/tab-bajo.png`).
 
+### BUG-013 · Con muchas notas a la vez el piano se quemaba en blanco y se trababa
+- Dónde: web y PC, `packages/render/src/visualizer.ts` y `pool.ts`. El blanco y parte de la lentitud son de los efectos nuevos (no se llegaron a publicar); rearmar la escena en cada cuadro venía de antes.
+- Cómo reproducir: Pruebas → "2.000 notas en pantalla".
+- Causas: el resplandor sumaba luz sin límite; la caché de caminos del polvo se vaciaba entera y se recalculaban miles por cuadro; y PixiJS rearmaba todas las notas en cada cuadro, porque basta con esconder un objeto o limpiar un `Graphics` (aunque ya esté vacío) para que lo haga.
+- Arreglo y prueba: el resplandor se modera según cuánto cuadro cubren las notas; polvo y chispas se reparten entre las notas seguidas; los objetos que sobran se sacan del cuadro y se esconden por tandas; `limpiar()` no toca lo vacío. Pruebas: `pool.test.ts` y `polvo.test.ts`.
+- Queda: con 2.000 notas a la vez la Intel HD 4600 no pasa de 22 fps ni sin efectos.
+- **Trampa al medir:** desde un script, `import('/src/studio/store.ts')` puede dar una copia distinta de la que usa la página si Vite ya recargó en caliente. Hay que importar la dirección exacta que cargó la página (está en `performance.getEntriesByType('resource')`).
+
 ### BUG-012 · Las cuerdas de la guitarra 3D iban al revés
 - Dónde: web y PC, `packages/render/src/guitarra3d/geometria.ts` (`cuerdaZ`). Desde el pedido 63.
 - Cómo reproducir: con la cámara Baja o Desde arriba y el clavijero arriba, la 1.ª cuerda (aguda) salía a la izquierda, del lado de las clavijas; las tres guitarras son de diestro, donde ahí va la 6.ª. El acorde en el mástil quedaba en espejo respecto al diagrama del panel.

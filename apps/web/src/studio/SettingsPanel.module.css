@@ -175,3 +175,168 @@
 .muestra > span + span {
   margin-left: 2px;
 }
+
+/* Editor de efectos: cada estilo se muestra con una escena pequeña de su luz y sus colores. */
+.estilos,
+.propios {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--e-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.propios > li {
+  position: relative;
+}
+
+.estilo {
+  display: grid;
+  width: 100%;
+  gap: var(--e-1);
+  padding: var(--e-1) var(--e-1) var(--e-2);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: var(--panel-alto);
+  color: var(--chasis);
+  font: 400 13px/1.3 var(--fuente-texto);
+  text-align: center;
+  cursor: pointer;
+}
+
+.estilo:hover {
+  border-color: var(--gris-tecla);
+}
+
+.estilo:focus-visible,
+.borrar:focus-visible {
+  outline: 2px solid var(--ambar);
+  outline-offset: 2px;
+}
+
+.estilo[aria-pressed='true'] {
+  border-color: var(--ambar);
+  box-shadow: inset 0 0 0 1px var(--ambar);
+}
+
+.escena {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  height: 58px;
+  border-radius: 2px;
+  background: var(--fondo);
+}
+
+/* Las teclas, más o menos apagadas, y la línea de luz encima. */
+.escena::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 14px;
+  background: repeating-linear-gradient(90deg, #e8e4dc 0 9px, #1c1c1a 9px 10px);
+  content: '';
+  opacity: var(--teclas);
+}
+
+.escena::before {
+  position: absolute;
+  inset: auto 0 14px;
+  height: 14px;
+  background: linear-gradient(to top, var(--md), transparent);
+  content: '';
+  opacity: var(--luz);
+}
+
+.escena > i {
+  position: absolute;
+  width: 8px;
+  border-radius: 2px;
+  background: var(--mi);
+  box-shadow: 0 0 var(--brillo) var(--mi);
+}
+
+.escena > i:nth-child(1) {
+  top: 8px;
+  left: 18%;
+  height: 13px;
+}
+
+.escena > i:nth-child(2) {
+  top: 24px;
+  left: 34%;
+  height: 20px;
+}
+
+.escena > i:nth-child(n + 3) {
+  background: var(--md);
+  box-shadow: 0 0 var(--brillo) var(--md);
+}
+
+.escena > i:nth-child(3) {
+  top: 5px;
+  left: 56%;
+  height: 24px;
+}
+
+.escena > i:nth-child(4) {
+  top: 30px;
+  left: 74%;
+  height: 14px;
+}
+
+.borrar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--chasis);
+  cursor: pointer;
+}
+
+.borrar svg {
+  box-sizing: content-box;
+  width: 16px;
+  height: 16px;
+  padding: 5px;
+  border-radius: var(--radio);
+  background: var(--panel);
+  stroke-width: 1.5;
+}
+
+.guardar {
+  display: flex;
+  align-items: end;
+  gap: var(--e-2);
+}
+
+.guardar label {
+  display: grid;
+  flex: 1;
+  gap: var(--e-1);
+  min-width: 0;
+  color: var(--chasis);
+  font-size: 14px;
+}
+
+.guardar input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--e-3);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: var(--panel-alto);
+  color: var(--chasis);
+  font: inherit;
+}
+
+.guardar input:focus-visible {
+  outline: 2px solid var(--ambar);
+  outline-offset: 2px;
+}

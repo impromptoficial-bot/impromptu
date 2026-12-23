@@ -1,5 +1,5 @@
 import { Container, Graphics, NineSliceSprite, Sprite, Texture, TilingSprite } from 'pixi.js';
-import { Pool } from './pool';
+import { Pool, limpiar } from './pool';
 
 /**
  * Estilos de nota con volumen (pedido 64): aprobados por Jacobo el 2026-11-25 a partir de sus
@@ -137,6 +137,7 @@ export class PintorNotas {
   private readonly luces: Pool<NineSliceSprite>;
   private readonly bandas: Pool<TilingSprite>;
   private readonly brillos: Pool<Sprite>;
+  private readonly lineaHalo: Sprite;
   private readonly lineaBrillo = new Graphics();
   private readonly lineaNucleo = new Graphics();
   private readonly texturas = new Map<string, Texture>();
@@ -166,7 +167,11 @@ export class PintorNotas {
     this.brillos = new Pool(capa(true), () => new Sprite(Texture.WHITE));
     this.lineaBrillo.blendMode = 'add';
     this.lineaNucleo.blendMode = 'add';
-    this.linea.addChild(this.lineaBrillo, this.lineaNucleo);
+    this.lineaHalo = new Sprite(this.tex('linea-halo'));
+    this.lineaHalo.blendMode = 'add';
+    // Se redibuja en cada cuadro: en su propio grupo no obliga a rearmar el de los brillos.
+    this.linea.isRenderGroup = true;
+    this.linea.addChild(this.lineaHalo, this.lineaBrillo, this.lineaNucleo);
   }
 
   begin(): void {
@@ -178,7 +183,7 @@ export class PintorNotas {
     this.luces.begin();
     this.bandas.begin();
     this.brillos.begin();
-    this.mascaraMetal.clear();
+    limpiar(this.mascaraMetal);
     this.metalUsado = false;
   }
 
@@ -385,34 +390,58 @@ export class PintorNotas {
   /** Centro horizontal de la pantalla (los bloques muestran el costado hacia el centro). */
   mitad = 960;
 
-  /** Línea de luz ondulada sobre el teclado (no en el tema claro). */
+  /** Línea de luz ondulada sobre el teclado; `fuerza` de 0 (no hay) a 2. */
   lineaLuz(
     ancho: number,
     y: number,
     color: number,
     t: number,
     escala: number,
-    visible: boolean,
+    fuerza: number,
   ): void {
     const g = this.lineaBrillo.clear();
     const n = this.lineaNucleo.clear();
-    this.linea.visible = visible;
-    if (!visible) return;
-    const paso = Math.max(4, 6 * escala);
-    const puntos: number[] = [0, y];
-    for (let x = 0; x <= ancho + paso; x += paso) {
-      const ola =
-        Math.sin((x * 0.012) / escala + t * 5) * 0.8 + Math.sin((x * 0.005) / escala - t * 3) * 0.8;
-      puntos.push(x, y - (2.5 + Math.abs(ola) * 1.6) * escala);
-    }
-    puntos.push(ancho, y);
-    // Brillo sin filtro de desenfoque (pedido 66: el desenfoque por cuadro trababa el piano):
-    // tres franjas cada vez más finas y más opacas dan el mismo resplandor.
-    g.rect(0, y - 14 * escala, ancho, 14 * escala).fill({ color, alpha: 0.08 });
-    g.rect(0, y - 8 * escala, ancho, 8 * escala).fill({ color, alpha: 0.16 });
-    g.rect(0, y - 4 * escala, ancho, 4 * escala).fill({ color, alpha: 0.3 });
-    g.poly(puntos).fill({ color, alpha: 0.9 });
-    n.poly(puntos).fill({ color: aclarar(color, 0.55), alpha: 0.85 });
+    this.linea.visible = fuerza > 0;
+    if (fuerza <= 0) return;
+    // La luz que queda en el aire sobre el teclado: un degradado, sin desenfoque por cuadro.
+    const alto = 120 * escala;
+    this.lineaHalo.position.set(0, y - alto);
+    this.lineaHalo.width = ancho;
+    this.lineaHalo.height = alto;
+    this.lineaHalo.tint = color;
+    this.lineaHalo.alpha = Math.min(1, 0.42 * fuerza);
+    const paso = Math.max(4, 5 * escala);
+    /** Dos hilos de luz que se cruzan: la ola se mueve y nunca se repite igual. */
+    const hilo = (fase: number, mano: 1 | -1) => {
+      const arriba: number[] = [];
+      for (let x = 0; x <= ancho + paso; x += paso) {
+        const u = x / escala;
+        const ola =
+          Math.sin(u * 0.021 + t * 3.1 * mano + fase) +
+          0.7 * Math.sin(u * 0.047 - t * 2.3 + fase * 2) +
+          0.4 * Math.sin(u * 0.113 + t * 4.7 * mano);
+        arriba.push(x, y - (3.2 + 1.9 * ola) * escala);
+      }
+      return arriba;
+    };
+    const trazar = (
+      gfx: Graphics,
+      puntos: number[],
+      width: number,
+      tono: number,
+      alpha: number,
+    ) => {
+      gfx.moveTo(puntos[0]!, puntos[1]!);
+      for (let i = 2; i < puntos.length; i += 2) gfx.lineTo(puntos[i]!, puntos[i + 1]!);
+      gfx.stroke({ width, color: tono, alpha });
+    };
+    const k = Math.min(1.4, 0.5 + 0.5 * fuerza);
+    const a = hilo(0, 1);
+    const b = hilo(2.4, -1);
+    trazar(g, a, 5 * escala * k, color, 0.5);
+    trazar(g, b, 4 * escala * k, color, 0.35);
+    trazar(n, a, 1.7 * escala * k, aclarar(color, 0.65), 0.95);
+    trazar(n, b, 1.1 * escala * k, aclarar(color, 0.45), 0.7);
   }
 
   private pieza(
@@ -449,6 +478,14 @@ export class PintorNotas {
 
 function dibujar(nombre: string, r: number): HTMLCanvasElement {
   switch (nombre) {
+    case 'linea-halo': {
+      const [cv, ctx] = lienzo(4, 128);
+      const g = ctx.createLinearGradient(0, 0, 0, 128);
+      for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(255,255,255,${(i / 8) ** 2.6})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 4, 128);
+      return cv;
+    }
     case 'vidrio': {
       const c = r + 5;
       const S = c * 2 + 4;

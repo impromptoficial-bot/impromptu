@@ -5,7 +5,14 @@ import type { Page } from '@playwright/test';
  * Fase 11 (gráficos): capturas de la guitarra y la batería con las piezas de prueba, para
  * revisar a ojo los números de traste, las gemas de la batería y lo demás de esta fase.
  */
-async function abrirPrueba(page: Page, nombre: RegExp, instrumento: RegExp, desde = 0) {
+async function abrirPrueba(
+  page: Page,
+  nombre: RegExp,
+  instrumento: RegExp,
+  desde = 0,
+  /** En una pieza corta, a media velocidad: con el equipo ocupado se acababa antes de pausar. */
+  lento = false,
+) {
   await page.goto('/estudio');
   await page.getByRole('button', { name: nombre }).filter({ hasText: instrumento }).first().click();
   // Con el equipo ocupado, abrir la pieza puede pasar de los 5 s por omisión.
@@ -18,9 +25,10 @@ async function abrirPrueba(page: Page, nombre: RegExp, instrumento: RegExp, desd
     for (let s = 0; s + 10 <= desde; s += 10) await page.keyboard.press('Shift+ArrowRight');
     for (let s = 0; s + 2 <= desde % 10; s += 2) await page.keyboard.press('ArrowRight');
   }
+  if (lento) await page.getByRole('radio', { name: '0,5×', exact: true }).click();
   // Que suene un rato: las notas quedan cerca del mástil o de los parches.
   await page.getByRole('button', { name: 'Reproducir', exact: true }).click();
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(lento ? 5000 : 2500);
   await page.getByRole('button', { name: 'Pausar', exact: true }).click();
   await page.waitForTimeout(300);
 }
@@ -29,7 +37,7 @@ test('guitarra: números de traste legibles', async ({ page }, info) => {
   test.skip(info.project.name === 'celular', 'Capturas de escritorio');
   test.setTimeout(240_000);
   // Al final de la pieza hay rasgueos: flechas hacia abajo (ámbar) y hacia arriba (verde).
-  await abrirPrueba(page, /rasgueo/, /Guitarra/, 2);
+  await abrirPrueba(page, /rasgueo/, /Guitarra/, 2, true);
   await page.screenshot({ path: 'test-results/capturas/fase11-guitarra.png' });
 });
 

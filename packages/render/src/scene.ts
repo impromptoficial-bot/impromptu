@@ -68,6 +68,11 @@ export function indexNotes(tracks: readonly Track[]): NoteIndex {
   return { notes, maxDuration };
 }
 
+/** Cuántas notas empezaron en los `ventana` segundos de antes de `time` (contando ese instante). */
+export function notasAntes(index: NoteIndex, time: number, ventana: number): number {
+  return lowerBound(index.notes, time + 1e-6) - lowerBound(index.notes, time - ventana);
+}
+
 /** Primer índice con start ≥ time (búsqueda binaria). */
 function lowerBound(notes: readonly NoteEvent[], time: number): number {
   let lo = 0;

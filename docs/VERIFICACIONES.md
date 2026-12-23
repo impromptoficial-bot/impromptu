@@ -30,7 +30,7 @@ Marca cada punto en la entrada de la BITÁCORA. Lo que no aplica se marca "N/A" 
 - [ ] **Prueba con el Yamaha PSR-E343 de Jacobo** (anotar en BITÁCORA): notas, fuerza, pedal y latencia percibida.
 
 ## 5. Visualizador y exportación
-- [ ] 60 fps con 2.000 notas visibles (medido, cifra en la BITÁCORA).
+- [ ] 60 fps con 2.000 notas visibles (medido, cifra en la BITÁCORA). 2026-12-23: no se cumple en una Intel HD 4600 (22 fps sin efectos); una pieza normal sí va entre 49 y 60.
 - [ ] Mismo t = mismo cuadro: dos exportaciones iguales dan cuadros idénticos.
 - [ ] Audio y video sincronizados al inicio, a la mitad y al final (±1 cuadro).
 - [ ] Exporta 16:9, 9:16 y 1:1, y el MP4 abre en el reproductor del celular y sube a YouTube e Instagram.

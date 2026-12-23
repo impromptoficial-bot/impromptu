@@ -34,13 +34,17 @@ import {
   frameLayout,
   indexNotes,
   isSounding,
+  notasAntes,
   noteColor,
   noteRect,
   pedalLevels,
 } from './scene';
 import type { Direction, FrameLayout, NoteIndex, VisualSettings } from './scene';
 import { SPARK_LIFE, noteSparks } from './sparks';
-import { Pool } from './pool';
+import { Pool, limpiar } from './pool';
+import { Polvo, VIDA_POLVO } from './polvo';
+import type { Grano } from './polvo';
+import { Resplandor } from './resplandor';
 import { colorSegunModo } from './colores';
 import { DELGADEZ, HALO, PintorNotas, esEstiloNuevo } from './estilos-nota';
 import type { Spark } from './sparks';
@@ -102,9 +106,12 @@ const COLOR_BAQUETA: Record<'R' | 'L' | 'RF' | 'LF', number> = {
 };
 /** Estallido al golpear (estilo Phigros): cuánto dura (s). */
 const ESTALLIDO = 0.4;
-/** Humo (pedido 41): cuánto dura cada bocanada y cuántas a la vez. */
-const HUMO_VIDA = 1.6;
-const MAX_HUMO = 1500;
+/** Polvo de luz (pedido 41): cuántos puntos a la vez. */
+const MAX_POLVO = 2600;
+/** Notas en medio segundo que llevan todo su polvo y sus chispas. */
+const NOTAS_A_FONDO = 12;
+/** Parte del cuadro cubierta de notas desde la que el resplandor se modera para no quemar. */
+const LUZ_LLENA = 0.2;
 
 /** Número fijo por nota (el humo sale igual cada vez: video determinista). */
 function hashId(id: string): number {
@@ -208,10 +215,18 @@ export class Visualizer {
   /** Teclado realista: teclas con sombras que bajan al tocarlas. */
   private readonly teclasLayer = new Container();
   private readonly teclaPool: Pool<Sprite>;
-  private readonly texTecla: Record<'blanca' | 'negra' | 'luz' | 'sombra', Texture>;
+  private readonly texTecla: Record<'blanca' | 'negra' | 'luz' | 'sombra' | 'abanico', Texture>;
   /** Humo que sube de las teclas, con el color de la nota. */
   private readonly humoLayer = new Container();
   private readonly humoPool: Pool<Sprite>;
+  private readonly polvo = new Polvo();
+  private readonly granos: Grano[] = [];
+  /** Lo que da luz, aparte de guías y textos: es lo que resplandece. */
+  private readonly notasVivas = new Container();
+  private readonly luces = new Container();
+  private readonly resplandor = new Resplandor();
+  /** Sombra sobre el teclado: la sala a oscuras, para que alumbren las notas. */
+  private readonly penumbra: Sprite;
   private readonly sparkTints: number[] = [];
   /** Pulsos y compases de la toma (vacío si no tiene tempo). */
   private beats: Beat[] = [];
@@ -339,7 +354,7 @@ export class Visualizer {
       return s;
     });
     this.sparkPool = new Pool(this.sparkLayer, () => {
-      const s = new Sprite(Texture.WHITE);
+      const s = new Sprite(humo);
       s.anchor.set(0.5);
       s.blendMode = 'add';
       return s;
@@ -374,6 +389,11 @@ export class Visualizer {
     this.zonaNotas.addChild(
       this.guides,
       this.barLabels,
+      this.notasVivas,
+      this.insignias,
+      this.noteLabels,
+    );
+    this.notasVivas.addChild(
       this.beamLayer,
       this.haloLayer,
       this.kitGfx,
@@ -383,9 +403,11 @@ export class Visualizer {
       this.bordeLayer,
       this.golpesGfx,
       this.nucleoLayer,
-      this.insignias,
-      this.noteLabels,
     );
+    this.penumbra = new Sprite(makePenumbraTexture());
+    this.penumbra.tint = 0x04050c;
+    this.penumbra.visible = false;
+    this.luces.addChild(this.pintor.linea, this.glowLayer, this.humoLayer, this.sparkLayer);
     app.stage.addChild(
       this.bgLayer,
       this.zonaNotas,
@@ -393,11 +415,10 @@ export class Visualizer {
       this.textoRasgueo,
       this.selectionOutline,
       this.keys,
+      this.penumbra,
       this.teclasLayer,
-      this.pintor.linea,
-      this.glowLayer,
-      this.humoLayer,
-      this.sparkLayer,
+      this.luces,
+      this.resplandor.capa,
       this.pedal,
       this.pedalLabel,
       this.nombresParches,
@@ -655,7 +676,7 @@ export class Visualizer {
     this.nucleoPool.begin();
     this.bordePool.begin();
     this.estelaPool.begin();
-    this.golpesGfx.clear();
+    limpiar(this.golpesGfx);
     this.haloPool.begin();
     const estilo = this.settings.estilo ?? {};
     const radio = Math.round(1 + ((estilo.redondeo ?? 30) / 100) * 15);
@@ -670,6 +691,7 @@ export class Visualizer {
     this.hitRects.length = 0;
     const outline = this.selectionOutline.clear();
     this.active.clear();
+    let area = 0;
     const cristal = effects.noteStyle === 'cristal';
     // Satín (segunda referencia de Jacobo): opaca, más clara hacia los bordes, filo fino de luz.
     const satin = effects.noteStyle === 'satin';
@@ -705,6 +727,7 @@ export class Visualizer {
       } else rect = noteRect(note, t, L, this.keyboard, 3, this.direction);
       if (rect) {
         const tint = this.colorNota(note, colors);
+        area += rect.width * rect.height;
         const v = note.velocity / 127;
         const nueva = estiloNuevo && !esBateria ? estiloNuevo : null;
         if (nueva && DELGADEZ[nueva] < 1) {
@@ -736,8 +759,6 @@ export class Visualizer {
             .stroke({ width: Math.max(3, 5 * scale), color: tint, alpha: 0.75 + 0.25 * v });
         }
         if (esBateria) this.barraGolpe(rect, tint, v, abierto, scale);
-        const sprite = this.notePool.next();
-        sprite.visible = !esBateria && !nueva;
         if (nueva) {
           this.pintor.nota(nueva, rect, tint, {
             t,
@@ -749,24 +770,22 @@ export class Visualizer {
         }
         const vidrio = cristal && !esBateria;
         const sedoso = satin && !esBateria;
-        sprite.texture = vidrio
-          ? this.texturaCristal(radio, 'cuerpo')
-          : sedoso
-            ? this.texturaCristal(radio, 'satin')
-            : (this.texturaNota(radio, glowStyle) ?? noteTexture);
         const corte = vidrio ? radio + 4 : sedoso ? radio + 10 : radio + 1;
-        sprite.leftWidth = sprite.rightWidth = sprite.topHeight = sprite.bottomHeight = corte;
-        sprite.position.set(rect.x, rect.y);
-        sprite.width = rect.width;
-        sprite.height = rect.height;
-        sprite.tint = tint;
-        sprite.alpha = abierto
-          ? 0.12
-          : esBateria
-            ? 0.55 + 0.45 * v
+        // Solo si se va a ver: pedirla para esconderla rearmaba la escena en cada cuadro.
+        if (!esBateria && !nueva) {
+          const sprite = this.notePool.next();
+          sprite.texture = vidrio
+            ? this.texturaCristal(radio, 'cuerpo')
             : sedoso
-              ? 0.9 + 0.1 * v
-              : 0.72 + 0.28 * v;
+              ? this.texturaCristal(radio, 'satin')
+              : (this.texturaNota(radio, glowStyle) ?? noteTexture);
+          sprite.leftWidth = sprite.rightWidth = sprite.topHeight = sprite.bottomHeight = corte;
+          sprite.position.set(rect.x, rect.y);
+          sprite.width = rect.width;
+          sprite.height = rect.height;
+          sprite.tint = tint;
+          sprite.alpha = sedoso ? 0.9 + 0.1 * v : 0.72 + 0.28 * v;
+        }
         if (sedoso) {
           const b = this.bordePool.next();
           b.texture = this.texturaCristal(radio, 'filo');
@@ -887,7 +906,9 @@ export class Visualizer {
       hexToNumber(this.settings.estilo?.colorUnico ?? colors.right),
       t,
       scale,
-      !!estiloNuevo && estiloNuevo !== 'claro' && !this.carriles,
+      !!estiloNuevo && estiloNuevo !== 'claro' && !this.carriles
+        ? (estilo.lineaLuz ?? 100) / 100
+        : 0,
     );
     this.nucleoPool.end();
     this.bordePool.end();
@@ -899,7 +920,8 @@ export class Visualizer {
 
     if (camera) {
       this.keys.clear();
-      this.kitGfx.clear();
+      limpiar(this.kitGfx);
+      this.penumbra.visible = false;
       this.teclaPool.begin();
       this.teclaPool.end();
     } else this.drawKeyboard(colors);
@@ -936,13 +958,13 @@ export class Visualizer {
         corona.width = w * (5 + 2 * k);
         corona.height = w * (3 + 1.4 * k);
         corona.tint = tint;
-        corona.alpha = Math.min(1, 0.55 * k * fuerza);
+        corona.alpha = Math.min(1, 0.4 * k * fuerza);
         const centro = this.glowPool.next();
         centro.position.set(cx, L.keyLineY);
         centro.width = w * 2;
         centro.height = w * 1.5;
         centro.tint = lighten(tint, 0.9);
-        centro.alpha = Math.min(1, 0.75 * k * fuerza * Math.min(1.4, attack));
+        centro.alpha = Math.min(1, 0.6 * k * fuerza * Math.min(1.4, attack));
         const reflejo = this.glowPool.next();
         reflejo.position.set(cx, L.keyLineY);
         reflejo.width = w * (12 + 6 * k);
@@ -975,7 +997,7 @@ export class Visualizer {
           note,
           t,
           {
-            amount: effects.sparks,
+            amount: effects.sparks * this.reparto(note),
             originX: key.x * L.width + w / 2,
             originY: L.keyLineY,
             keyWidth: w,
@@ -986,7 +1008,7 @@ export class Visualizer {
         for (let i = first; i < this.sparks.length; i++) this.sparkTints[i] = tint;
       });
     }
-    this.drawHumo(t, scale, particulas === 'humo' || particulas === 'ambas', kit);
+    this.drawPolvo(t, scale, !kit && (particulas === 'humo' || particulas === 'ambas'));
     this.sparkPool.begin();
     const grow = 0.8 + 0.35 * (effects.sparks / 100);
     const count = Math.min(this.sparks.length, MAX_SPARKS);
@@ -994,7 +1016,7 @@ export class Visualizer {
       const spark = this.sparks[i]!;
       const sprite = this.sparkPool.next();
       sprite.position.set(spark.x, spark.y);
-      sprite.width = sprite.height = spark.size * grow;
+      sprite.width = sprite.height = spark.size * grow * 2.4;
       sprite.alpha = spark.alpha;
       sprite.tint = this.sparkTints[i] ?? 0xffc56b;
     }
@@ -1009,6 +1031,18 @@ export class Visualizer {
     }
     this.nombresParches.visible = this.carriles?.instrument === 'drums' && !camera;
     this.aplicarPerspectiva();
+    // Solo en el piano y fuera del tema claro, donde no hay oscuridad que alumbrar.
+    const alumbra = !this.carriles && effects.noteStyle !== 'claro';
+    this.resplandor.dibujar(
+      this.app.renderer,
+      [this.notasVivas, this.luces],
+      alumbra
+        ? ((this.settings.estilo?.resplandor ?? 90) / 100) *
+            Math.min(1, (LUZ_LLENA * L.width * L.keyLineY) / Math.max(1, area))
+        : 0,
+      L.width,
+      L.height,
+    );
     this.app.render();
   }
 
@@ -1031,8 +1065,7 @@ export class Visualizer {
       if (this.keys.parent !== stage) {
         // Vuelven a su lugar: el mástil tras el contorno de selección; lo demás tras la línea de luz.
         stage.addChildAt(this.keys, stage.getChildIndex(this.selectionOutline) + 1);
-        let i = stage.getChildIndex(this.pintor.linea) + 1;
-        for (const capa of conMastil.slice(1)) stage.addChildAt(capa, i++);
+        for (const capa of conMastil.slice(1)) this.luces.addChild(capa);
       }
       if (this.plano) this.plano.visible = false;
       return;
@@ -1231,6 +1264,7 @@ export class Visualizer {
   }
 
   destroy(): void {
+    this.resplandor.soltar();
     this.app.destroy(false, { children: true, texture: true });
   }
 
@@ -1496,8 +1530,31 @@ export class Visualizer {
     sombra.height = kh * 0.12;
     sombra.tint = 0xffffff;
     sombra.alpha = 0.85;
+    // La sala a oscuras: el teclado se apaga y lo alumbran las notas.
+    const oscuro =
+      this.settings.effects.noteStyle === 'claro'
+        ? 0
+        : (this.settings.estilo?.penumbra ?? 45) / 100;
+    this.penumbra.visible = oscuro > 0;
+    this.penumbra.position.set(0, L.keyLineY);
+    this.penumbra.width = L.width;
+    this.penumbra.height = L.height - L.keyLineY;
+    this.penumbra.alpha = 0.92 * oscuro;
+    const derrame = this.settings.effects.keyGlow / 100;
     // La luz de la nota cae sobre la tecla y se derrama un poco a las vecinas.
     for (const l of luces) {
+      if (derrame > 0) {
+        // Abanico tenue sobre las teclas de al lado, más corto que la propia.
+        const abanico = this.teclaPool.next();
+        abanico.texture = this.texTecla.abanico;
+        abanico.blendMode = 'add';
+        abanico.tint = l.color;
+        abanico.alpha = Math.min(1, 0.5 * derrame * (0.5 + 0.5 * l.v));
+        const abre = L.keyboardHeight * 1.5;
+        abanico.position.set(l.x + l.w / 2 - abre / 2, L.keyLineY);
+        abanico.width = abre;
+        abanico.height = kh;
+      }
       const luz = this.teclaPool.next();
       luz.texture = this.texTecla.luz;
       luz.blendMode = 'add';
@@ -1511,44 +1568,51 @@ export class Visualizer {
     g.rect(0, L.keyLineY - lineH, L.width, lineH).fill(this.theme.keyLine);
   }
 
-  /**
-   * Polvo de luz (pedido 41, como en las referencias): nubes de puntitos que suben desde la
-   * tecla, se abren con un vaivén y se apagan con el color de la nota. Determinista.
-   */
-  private drawHumo(t: number, scale: number, activo: boolean, kit: boolean): void {
+  /** Con muchas notas seguidas, cada una levanta menos polvo y chispas: se reparten entre todas. */
+  private reparto(note: NoteEvent): number {
+    return Math.min(1, NOTAS_A_FONDO / notasAntes(this.index, note.start, 0.5));
+  }
+
+  /** Polvo de luz (pedido 41, como en las referencias): hilos que suben de la tecla (`polvo.ts`). */
+  private drawPolvo(t: number, scale: number, activo: boolean): void {
     this.humoPool.begin();
-    if (activo && !kit && this.settings.effects.sparks > 0) {
+    const cantidad = this.settings.effects.sparks / 100;
+    if (activo && cantidad > 0) {
       const L = this.layout;
-      const cantidad = this.settings.effects.sparks / 100;
-      const porNota = Math.round(10 + 22 * Math.min(2, cantidad));
+      const e = this.settings.estilo ?? {};
+      const altura = (e.polvoAltura ?? 100) / 100;
+      const remolino = (e.polvoRemolino ?? 100) / 100;
       let n = 0;
-      forEachNoteIn(this.index, t - HUMO_VIDA - 1.2, t, (note) => {
-        if (n > MAX_HUMO) return;
+      forEachNoteIn(this.index, t - VIDA_POLVO - 0.5, t, (note) => {
+        if (n >= MAX_POLVO) return;
         const key = this.keyboard.key(note.pitch);
         if (!key) return;
-        const w = key.width * L.width;
-        const cx = key.x * L.width + w / 2;
-        const tint = lighten(this.colorNota(note, this.settings.colors), 0.35);
-        const v = note.velocity / 127;
-        const semilla = hashId(note.id);
-        const hasta = Math.min(note.end, note.start + 1);
-        for (let i = 0; i < porNota; i++) {
-          const nace = note.start + azar(semilla, i * 5) * (hasta - note.start + 0.05);
-          const edad = t - nace;
-          const vida = HUMO_VIDA * (0.6 + 0.4 * azar(semilla, i * 5 + 1));
-          if (edad < 0 || edad > vida) continue;
-          const sube = (25 + 70 * azar(semilla, i * 5 + 2)) * Math.max(scale, 0.4);
-          const fase = azar(semilla, i * 5 + 3) * Math.PI * 2;
-          const abre = (azar(semilla, i * 5 + 4) - 0.5) * w * 3;
+        const ancho = key.width * L.width;
+        this.granos.length = 0;
+        this.polvo.nota(
+          note,
+          t,
+          {
+            cantidad,
+            altura,
+            remolino,
+            x: key.x * L.width + ancho / 2,
+            y: L.keyLineY - 2 * scale,
+            // En los carriles anchos de la batería, los hilos sueltos se veían como rayas.
+            ancho: Math.min(ancho, 44 * scale),
+            escala: scale,
+            reparto: this.reparto(note),
+          },
+          this.granos,
+        );
+        const tint = lighten(this.colorNota(note, this.settings.colors), 0.3);
+        for (const g of this.granos) {
+          if (n++ >= MAX_POLVO) return;
           const p = this.humoPool.next();
-          n++;
-          p.position.set(
-            cx + abre * Math.min(1, edad * 1.5) + Math.sin(edad * 3 + fase) * 10 * scale,
-            L.keyLineY - 3 * scale - sube * edad,
-          );
-          p.width = p.height = Math.max(1.5, (2 + 3 * azar(semilla, i * 7)) * Math.max(scale, 0.5));
+          p.position.set(g.x, g.y);
+          p.width = p.height = g.tam * 1.7;
           p.tint = tint;
-          p.alpha = 0.9 * (0.5 + 0.5 * v) * Math.pow(1 - edad / vida, 1.3);
+          p.alpha = Math.min(1, g.alfa);
         }
       });
     }
@@ -1987,8 +2051,9 @@ export class Visualizer {
   }
 
   private drawKeyboard(colors: VisualSettings['colors']): void {
-    this.kitGfx.clear();
+    limpiar(this.kitGfx);
     this.teclaPool.begin();
+    this.penumbra.visible = false;
     if (this.carriles) {
       this.teclaPool.end();
       this.drawCarriles(this.carriles);
@@ -2238,6 +2303,21 @@ function makeNucleoTexture(): Texture {
 }
 
 /** Puntito de polvo de luz: brillante en el centro. */
+/** Sombra del teclado con la sala a oscuras: más cerrada hacia abajo, lejos de las notas. */
+function makePenumbraTexture(): Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 4;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  const g = ctx.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0, 'rgba(255,255,255,0.78)');
+  g.addColorStop(0.75, 'rgba(255,255,255,0.95)');
+  g.addColorStop(1, 'rgba(255,255,255,1)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 4, 128);
+  return Texture.from(canvas);
+}
+
 function makeHumoTexture(): Texture {
   const size = 16;
   const canvas = document.createElement('canvas');
@@ -2257,7 +2337,7 @@ function makeHumoTexture(): Texture {
  * finas entre ellas, negras con un brillo apenas; la luz de la nota que cae sobre la tecla, y la
  * sombra de la tapa arriba.
  */
-function makeTeclaTextures(): Record<'blanca' | 'negra' | 'luz' | 'sombra', Texture> {
+function makeTeclaTextures(): Record<'blanca' | 'negra' | 'luz' | 'sombra' | 'abanico', Texture> {
   const lienzo = (w: number, h: number, pintar: (c: CanvasRenderingContext2D) => void) => {
     const canvas = document.createElement('canvas');
     canvas.width = w;
@@ -2314,7 +2394,16 @@ function makeTeclaTextures(): Record<'blanca' | 'negra' | 'luz' | 'sombra', Text
     c.fillStyle = g;
     c.fillRect(0, 0, 4, 64);
   });
-  return { blanca, negra, luz, sombra };
+  // Luz que se abre en abanico desde la línea de golpe sobre las teclas vecinas.
+  const abanico = lienzo(192, 128, (c) => {
+    const g = c.createRadialGradient(96, 0, 4, 96, 0, 110);
+    g.addColorStop(0, 'rgba(255,255,255,0.9)');
+    g.addColorStop(0.35, 'rgba(255,255,255,0.34)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 192, 128);
+  });
+  return { blanca, negra, luz, sombra, abanico };
 }
 
 /** Halo suave alrededor de una nota (rectángulo redondeado desenfocado). */

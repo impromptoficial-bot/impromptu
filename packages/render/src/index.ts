@@ -17,3 +17,12 @@ export type { Paleta } from './paletas';
 export { MODOS_COLOR, ARCOIRIS_12, colorSegunModo, hexAHsl, hslAHex } from './colores';
 export type { ModoColor } from './colores';
 export { ESTILOS_NUEVOS } from './estilos-nota';
+export {
+  EFECTOS_BASE,
+  ESTILOS_LISTOS,
+  capturarEstilo,
+  coloresDe,
+  esEseEstilo,
+  ponerEstilo,
+} from './estilos-listos';
+export type { EstiloListo, EstiloVisual } from './estilos-listos';

@@ -1,10 +1,18 @@
 import type { PedalKind } from '@impromptu/core';
-import { PALETAS, THEMES, instrumentoDe, paletaDe } from '@impromptu/render';
+import {
+  ESTILOS_LISTOS,
+  PALETAS,
+  THEMES,
+  esEseEstilo,
+  instrumentoDe,
+  paletaDe,
+} from '@impromptu/render';
 import { Button, Slider, Switch } from '@impromptu/ui';
 import type { Instrument } from '@impromptu/core';
 import { autoAssign } from './edit';
 import { ColorField } from './ColorField';
 import { Opciones, Seccion } from './SeccionAjustes';
+import { EstilosPiano, LuzPiano, PolvoDeLuz } from './EditorEfectos';
 import { CalidadDelPiano, PanelSustain, useResumenPiano } from './SonidoPiano';
 import { useStudio } from './store';
 import { bateriaEn3D } from './video3d';
@@ -73,9 +81,9 @@ const nombreTecla = (p: number) => `${NOMBRES_NOTA[p % 12]}${Math.floor(p / 12) 
 
 /** Pedido 41: qué sale al tocar. */
 const PARTICULAS = [
-  { value: 'ambas', label: 'Chispas y humo' },
+  { value: 'ambas', label: 'Chispas y polvo' },
   { value: 'chispas', label: 'Chispas' },
-  { value: 'humo', label: 'Humo' },
+  { value: 'humo', label: 'Polvo de luz' },
   { value: 'ninguna', label: 'Nada' },
 ] as const;
 
@@ -182,6 +190,7 @@ export function SettingsPanel() {
   const guitarra = useStudio((s) => s.guitarra);
   const sensibilidad = useStudio((s) => s.sensibilidadBateria);
   const sonidoPiano = useResumenPiano();
+  const estilosPropios = useStudio((s) => s.estilosPropios);
   const { setSettings, setKeyboard } = useStudio.getState();
 
   const setEffect = (patch: Partial<typeof settings.effects>) =>
@@ -243,6 +252,19 @@ export function SettingsPanel() {
 
   return (
     <div className={styles.secciones}>
+      {piano && (
+        <Seccion
+          id="estilos"
+          titulo="Estilos"
+          resumen={
+            [...ESTILOS_LISTOS, ...estilosPropios].find((e) => esEseEstilo(settings, e.visual))
+              ?.nombre ?? 'A tu gusto'
+          }
+        >
+          <EstilosPiano />
+        </Seccion>
+      )}
+
       {piano && (
         <Seccion
           id="instrumento"
@@ -690,9 +712,16 @@ export function SettingsPanel() {
           {!kit && (
             <Seccion
               id="efectos"
-              titulo="Efectos al tocar"
-              resumen={nombre(PARTICULAS, particulas)}
+              titulo={piano ? 'Efectos' : 'Efectos al tocar'}
+              resumen={lista(
+                piano &&
+                  settings.effects.noteStyle !== 'claro' &&
+                  ((estilo?.resplandor ?? 90) > 0 ? 'Con resplandor' : 'Sin resplandor'),
+                nombre(PARTICULAS, particulas),
+              )}
             >
+              {/* En el tema claro no hay oscuridad que alumbrar: ahí la luz no hace nada. */}
+              {piano && settings.effects.noteStyle !== 'claro' && <LuzPiano />}
               <Opciones
                 label="Al tocar"
                 options={PARTICULAS}
@@ -708,6 +737,7 @@ export function SettingsPanel() {
                   format={(v) => `${v} %`}
                 />
               )}
+              {(particulas === 'humo' || particulas === 'ambas') && <PolvoDeLuz />}
             </Seccion>
           )}
         </>
