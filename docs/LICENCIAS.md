@@ -77,6 +77,7 @@ Los bancos se arman con `node scripts/muestras.mjs` desde los originales descarg
 |---|---|---|---|
 | PianoPlayer (marcomusy) | Referencia de digitación | MIT | No se usa: la digitación es propia (ADR-012), con datos publicados de Parncutt et al. (1997) |
 | Salamander Grand Piano (Alexander Holm) | Sonido de piano. "Ligero": MP3 desde tambien.github.io/Piano (PROVISIONAL, P15). "Estudio" (pedido 69): el V3 original de 48 kHz / 24 bits de FreePats (`SalamanderGrandPianoV3+20161209_48khz24bit.tar.xz`), pasado a FLAC con `scripts/piano.mjs` | CC-BY 3.0 (verificado en el README del archivo original, 2026-12-20); según la página del autor, de dominio público desde 2022 | Dar crédito igualmente en "Acerca de" |
+| "The House of the Rising Sun" ("La casa del sol naciente") | Pieza de demostración de guitarra, bajo y batería | Canción tradicional anónima, dominio público | El arreglo es propio (`scripts/demos-midi.mjs`): no copia la grabación ni el arreglo de The Animals |
 | Martian Mono, Archivo | Tipografías | SIL OFL 1.1 | Incluir el archivo OFL con las fuentes. Hoy se empaquetan vía `@fontsource` (que trae el OFL en `node_modules`); falta mostrar el texto OFL en "Acerca de" |
 
 ## Proyectos que NO se copian

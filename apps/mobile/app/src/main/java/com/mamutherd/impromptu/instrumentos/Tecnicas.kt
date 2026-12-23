@@ -40,7 +40,8 @@ object Tecnicas {
                 if (salto == 0) continue
                 val sube = salto > 0
                 val tecnica = when {
-                    salto >= 5 -> "tap"
+                    // Más fuerte que la anterior: se pulsó (la octava de una línea de bajo).
+                    salto >= 5 -> if (b.fuerza <= a.fuerza) "tap" else null
                     abs(salto) >= 3 -> if (sube) "slide-arriba" else "slide-abajo"
                     b.fuerza < a.fuerza * 0.9 -> if (sube) "hammer" else "pull"
                     else -> null

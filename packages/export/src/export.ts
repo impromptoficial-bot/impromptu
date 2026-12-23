@@ -61,6 +61,8 @@ export interface OpcionesVideo3D {
   intro: boolean;
   mano: boolean;
   neon: boolean;
+  /** Flechas de rasgueo junto al mástil. */
+  rasgueos: boolean;
 }
 
 /** Lo que dibuja los cuadros: el visualizador o la guitarra 3D. */
@@ -82,6 +84,7 @@ async function guitarra3dParaVideo(
   g.setCamara(o.camara);
   g.setIntro(o.intro);
   g.setNeon(o.neon);
+  g.setRasgueos(o.rasgueos);
   await g.setModelo(o.modelo, o.base);
   await g.setMano(o.mano);
   g.setTake(take);

@@ -51,8 +51,9 @@ export function conTecnicas(notes: readonly NoteEvent[]): NoteEvent[] {
       if (Math.abs(desliz) >= BEND_MINIMO && desliz > 0 === sube) {
         b.tecnica = sube ? 'slide-arriba' : 'slide-abajo';
       } else if (salto >= 5) {
-        // Un salto grande hacia arriba sin deslizarse: lo pisa la otra mano (tapping).
-        b.tecnica = 'tap';
+        // Un salto grande hacia arriba sin deslizarse: lo pisa la otra mano (tapping). Si suena más
+        // fuerte que la anterior, se pulsó: es la octava de una línea de bajo, no un tapping.
+        if (b.velocity <= a.velocity) b.tecnica = 'tap';
       } else if (Math.abs(salto) >= 3) {
         b.tecnica = sube ? 'slide-arriba' : 'slide-abajo';
       } else if (b.velocity < a.velocity * 0.9) {

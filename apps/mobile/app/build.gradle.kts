@@ -21,8 +21,8 @@ android {
         applicationId = "com.mamutherd.impromptu"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         // Solo celulares de 64 bits (casi todos desde 2017): el APK pesa la mitad.
         ndk { abiFilters += "arm64-v8a" }
     }

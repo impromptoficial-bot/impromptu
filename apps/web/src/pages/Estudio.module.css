@@ -93,6 +93,8 @@
   margin: 0;
   padding: 0;
   display: grid;
+  /* Un nombre de pieza largo baja de línea; no ensancha el panel. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 
@@ -149,6 +151,8 @@
 
 .centro {
   display: grid;
+  /* Sin este límite el borde del lienzo ensancha la columna y el lienzo crece sin parar. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   gap: var(--e-3);
   padding: var(--e-4);

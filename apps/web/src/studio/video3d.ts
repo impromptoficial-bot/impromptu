@@ -20,5 +20,6 @@ export function opcionesVideo3D(
     intro: show.intro3d !== false,
     mano: show.mano3d === true,
     neon: show.neon3d !== false,
+    rasgueos: show.strums !== false,
   };
 }

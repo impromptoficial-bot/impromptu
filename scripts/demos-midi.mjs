@@ -1,5 +1,5 @@
 // Genera los MIDIs de prueba de guitarra, bajo y batería (fase 9) en fixtures/demos.
-// Son piezas propias, escritas aquí: se pueden publicar sin problema. Uso: node scripts/demos-midi.mjs
+// Son piezas propias, o arreglos propios de canciones de dominio público: se pueden publicar. Uso: node scripts/demos-midi.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const PPQ = 480;
@@ -10,11 +10,11 @@ const vlq = (n) => {
 };
 
 /** `notas`: [altura, inicio (negras), duración (negras), fuerza]. */
-function midi({ nombre, canal, programa, bpm, notas }) {
+function midi({ nombre, canal, programa, bpm, notas, compas = [4, 4] }) {
   const us = Math.round(60_000_000 / bpm);
   const ev = [0x00, 0xff, 0x03, nombre.length, ...Buffer.from(nombre, 'latin1')];
   ev.push(0x00, 0xff, 0x51, 0x03, (us >> 16) & 0xff, (us >> 8) & 0xff, us & 0xff);
-  ev.push(0x00, 0xff, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08);
+  ev.push(0x00, 0xff, 0x58, 0x04, compas[0], Math.log2(compas[1]), compas[1] === 8 ? 36 : 24, 8);
   ev.push(0x00, 0xc0 | canal, programa);
   const todos = [];
   for (const [p, t, d, v] of notas) {
@@ -150,7 +150,205 @@ for (let vuelta = 0; vuelta < 2; vuelta++) {
   }
 }
 
+// "La casa del sol naciente" (tradicional, dominio público), arreglo propio en 6/8 para guitarra,
+// bajo y batería. Arpegios, rasgueos, un solo con ligados y deslizamientos, y otra vez rasgueos:
+// una canción entera para ver y oír los tres instrumentos. El tiempo va en corcheas (CO).
+const CO = 0.5;
+const COMPAS = 6 * CO;
+const casaAcordes = {
+  Am: [45, 52, 57, 60, 64],
+  C: [48, 52, 55, 60, 64],
+  D: [50, 57, 62, 66],
+  F: [41, 48, 53, 57, 60, 65],
+  E: [40, 47, 52, 56, 59, 64],
+};
+const casaVuelta = 'Am C D F Am C E E Am C D F Am E Am E'.split(' ');
+const casaGuitarra = [];
+const casaRasgueo = (b, nombre) => {
+  const acorde = casaAcordes[nombre];
+  // Abajo, abajo, arriba, abajo, arriba: el primero más fuerte y todas las cuerdas.
+  for (const [c, abajo, v] of [
+    [0, true, 108],
+    [2, true, 84],
+    [3, false, 74],
+    [4, true, 92],
+    [5, false, 72],
+  ]) {
+    const cuerdas = abajo ? acorde : [...acorde].reverse().slice(0, 4);
+    const largo = (c === 0 ? 1.85 : 0.9) * CO;
+    cuerdas.forEach((p, i) => casaGuitarra.push([p, b + c * CO + i * 0.028, largo - i * 0.028, v]));
+  }
+};
+const casaArpegio = (b, nombre) => {
+  const a = casaAcordes[nombre];
+  const n = a.length;
+  [0, n - 3, n - 2, n - 1, n - 2, n - 3].forEach((k, i) =>
+    // Las cuerdas quedan sonando hasta el siguiente compás, menos la que se repite.
+    casaGuitarra.push([a[k], b + i * CO, (i === 0 ? 5.8 : i < 3 ? 1.9 : 1.6) * CO, i ? 72 : 96]),
+  );
+};
+// Solo: [altura, corchea, duración, fuerza] por compás. Una nota pegada a la anterior y más suave
+// es un ligado; un salto pegado de tres o más trastes, un deslizamiento.
+const casaSolo = [
+  [
+    [69, 0, 2, 100],
+    [71, 2, 1, 70],
+    [72, 3, 3, 96],
+  ],
+  [
+    [76, 0, 2, 100],
+    [74, 2, 1, 74],
+    [72, 3, 1, 92],
+    [74, 4, 2, 72],
+  ],
+  [
+    [69, 0, 3, 98],
+    [66, 3, 1, 88],
+    [69, 4, 2, 90],
+  ],
+  [
+    [81, 0, 2, 108],
+    [79, 2, 1, 76],
+    [77, 3, 1, 94],
+    [76, 4, 2, 72],
+  ],
+  [
+    [76, 0, 1, 100],
+    [77, 1, 1, 72],
+    [76, 2, 1, 70],
+    [72, 3, 3, 94],
+  ],
+  [
+    [67, 0, 2, 96],
+    [72, 2, 1, 94],
+    [76, 3, 3, 98],
+  ],
+  [
+    [71, 0, 3, 100],
+    [68, 3, 1, 88],
+    [71, 4, 2, 92],
+  ],
+  [
+    [64, 0, 1, 90],
+    [68, 1, 1, 92],
+    [71, 2, 1, 94],
+    [76, 3, 3, 104],
+  ],
+  [
+    [81, 0, 2, 110],
+    [79, 2, 1, 78],
+    [81, 3, 3, 98],
+  ],
+  [
+    [79, 0, 1, 104],
+    [76, 1, 2, 88],
+    [74, 3, 1, 96],
+    [72, 4, 2, 72],
+  ],
+  [
+    [74, 0, 1, 100],
+    [76, 1, 1, 72],
+    [78, 2, 1, 70],
+    [81, 3, 3, 104],
+  ],
+  [
+    [84, 0, 3, 112],
+    [81, 3, 1, 94],
+    [77, 4, 2, 90],
+  ],
+  [
+    [76, 0, 1, 104],
+    [74, 1, 1, 74],
+    [72, 2, 1, 92],
+    [71, 3, 1, 72],
+    [69, 4, 2, 90],
+  ],
+  [
+    [68, 0, 2, 98],
+    [71, 2, 1, 92],
+    [74, 3, 3, 98],
+  ],
+  [
+    [72, 0, 1, 100],
+    [71, 1, 1, 72],
+    [69, 2, 4, 96],
+  ],
+  [
+    [64, 0, 1, 94],
+    [68, 1, 1, 96],
+    [71, 2, 1, 98],
+    [76, 3, 1, 104],
+    [80, 4, 2, 110],
+  ],
+];
+const casaPlan = [
+  ...casaVuelta.map((a) => ['arpegio', a]),
+  ...casaVuelta.map((a) => ['rasgueo', a]),
+  ...casaVuelta.map((a, i) => ['solo', a, i]),
+  ...casaVuelta.slice(8).map((a) => ['rasgueo', a]),
+];
+const casaBajo = [];
+const casaBateria = [];
+const casaRaiz = { Am: 33, C: 36, D: 38, F: 29, E: 28 };
+casaPlan.forEach(([parte, acorde, i], c) => {
+  const b = c * COMPAS;
+  if (parte === 'arpegio') casaArpegio(b, acorde);
+  else if (parte === 'rasgueo') casaRasgueo(b, acorde);
+  else for (const [p, x, d, v] of casaSolo[i]) casaGuitarra.push([p, b + x * CO, d * CO, v]);
+
+  const sigue = casaPlan[c + 1]?.[1] ?? 'Am';
+  const r = casaRaiz[acorde];
+  if (parte === 'arpegio') {
+    if (c >= 8) casaBajo.push([r, b, 5.5 * CO, 88]);
+  } else {
+    // Tónica, quinta, octava y una nota de paso hacia el acorde que sigue.
+    const paso = casaRaiz[sigue] > r ? casaRaiz[sigue] - 1 : casaRaiz[sigue] + 1;
+    casaBajo.push([r, b, 1.9 * CO, 108], [r + 7, b + 2 * CO, 0.9 * CO, 84]);
+    casaBajo.push(
+      [r + 12, b + 3 * CO, 1.9 * CO, 98],
+      [Math.max(28, paso), b + 5 * CO, 0.9 * CO, 80],
+    );
+  }
+
+  if (c < 8) return;
+  const entrada = parte === 'arpegio';
+  const relleno = c % 8 === 7;
+  if (!entrada && c % 8 === 0) casaBateria.push([49, b, 0.25, 116]);
+  for (let k = 0; k < 6; k++) {
+    if (relleno && k >= 3) break;
+    // En el solo se pasa al ride; el hi-hat se abre justo antes de cerrar cada cuatro compases.
+    const plato = parte === 'solo' ? 51 : c % 4 === 3 && k === 5 ? 46 : 42;
+    casaBateria.push([plato, b + k * CO, 0.2, k % 3 === 0 ? 96 : 66]);
+  }
+  casaBateria.push([36, b, 0.2, 112]);
+  if (entrada) return;
+  casaBateria.push([36, b + 2.5 * CO, 0.2, 78]);
+  if (!relleno) casaBateria.push([38, b + 3 * CO, 0.2, 112], [36, b + 5 * CO, 0.2, 88]);
+  else
+    [38, 38, 50, 47, 43, 43].forEach((p, k) =>
+      casaBateria.push([p, b + 3 * CO + k * 0.25, 0.2, 96 + k * 4]),
+    );
+});
+{
+  const fin = casaPlan.length * COMPAS;
+  casaAcordes.Am.forEach((p, i) => casaGuitarra.push([p, fin + i * 0.05, 4 - i * 0.05, 104]));
+  casaBajo.push([33, fin, 4, 108]);
+  casaBateria.push([49, fin, 0.25, 120], [36, fin, 0.25, 118]);
+}
+const casa = (archivo, instrumento, canal, programa, notas) => ({
+  archivo: `${archivo}-la-casa-del-sol-naciente`,
+  nombre: `${instrumento}: La casa del sol naciente`,
+  canal,
+  programa,
+  bpm: 112,
+  compas: [6, 8],
+  notas,
+});
+
 const piezas = [
+  casa('guitarra', 'Guitarra', 0, 25, casaGuitarra),
+  casa('bajo', 'Bajo', 0, 33, casaBajo),
+  casa('bateria', 'Bateria', 9, 0, casaBateria),
   {
     archivo: 'guitarra-rasgueo',
     nombre: 'Guitarra: rasgueo',

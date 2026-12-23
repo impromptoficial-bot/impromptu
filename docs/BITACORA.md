@@ -14,6 +14,18 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-22 (noche) · Una canción completa con rasgueos, rasgueos legibles en 3D y versión 0.3.0
+- Pedido de Jacobo: "busca una canción para meterle en guitarra, completa, que rasguee y tal, a ver cómo se ve; mejóralo si es necesario, revisa bajo y batería igual, y si todo está bien, compila PC y celular, haz el push y que quede todo listo".
+- **"La casa del sol naciente"** (tradicional; arreglo propio en `scripts/demos-midi.mjs`): 92 s a 6/8, con arpegio, rasgueo, solo y rasgueo final. Hay versión de guitarra (729 notas), bajo (169) y batería (465); salen solas en la lista de piezas del estudio.
+- **Rasgueos en 3D** (`guitarra3d/rasgueos3d.ts`): con seis notas por golpe y ocho golpes a la vez no se leía ningún acorde. Ahora la forma se ve grande y con números una sola vez, sobre el mástil; los golpes que la repiten caen pequeños, y si cambia el acorde, el nuevo se anuncia entero. Al lado del mástil baja una **flecha por golpe** (ámbar abajo, menta arriba), también en el video. El interruptor "Flechas de rasgueo" vale ya para las dos vistas.
+- **Arreglos que salieron al revisar:**
+  - La vista 3D crecía sola en el estudio y se metía bajo los ajustes, y un nombre de pieza largo cortaba el panel izquierdo (BUG-010).
+  - Las octavas del bajo salían marcadas como "tap". Ahora un salto de 5 trastes o más solo es tap si no suena más fuerte que la nota anterior (web y celular).
+  - El metal de las clavijas va más mate: con la cámara cerca, una de la Azul seguía deslumbrando.
+- Bajo y batería (kit y carriles) revisados con la misma canción: bien, sin más cambios.
+- Pruebas: lint, typecheck (13/13), 255 unitarias y 43 de Kotlin en verde. Navegador: 57 bien y 35 que no aplican, en varias tandas. En la primera (de noche, con otro proyecto corriendo a la vez) fallaron 9 por tiempo. Repetidas con la tarjeta gráfica: 6 pasaron sin cambios y 3 después de corregir las propias pruebas (`fase11`, `seleccion`): esperas más largas, y no quedarse esperando "Pausar" si la pieza ya se acabó.
+- Probado por Jacobo: pendiente (0f).
+
 ### 2026-12-22 · Menú de ajustes por secciones y notas al aire de la guitarra 3D
 - Pedidos de Jacobo: "las notas están cayendo en un lugar donde no hay trastes", "la 1 también cae mal" y "el menú donde uno coloca las cosas está desorganizado o poco intuitivo".
 - **Notas al aire y traste 1.** Medidos los alambres de los modelos: el primero está a 34,4 mm de la cejuela en la Negra y a 36,4 en la Roja (el cálculo da 36,4), así que el 1 sí caía en su casilla. Faltaba la **cejuela** en esas dos guitarras: sin ella no se ve dónde empieza el diapasón y el 1 parecía caer en el clavijero. Ya la tienen, y las cuerdas al aire (0) caen justo encima, como un **aro**; antes caían 12 mm dentro del clavijero, como una ficha igual a las demás.

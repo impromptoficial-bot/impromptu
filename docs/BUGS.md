@@ -85,6 +85,12 @@
 - Causa: la hoja le pasaba la afinación de la guitarra también al bajo; la nota más grave del bajo no cabe en una guitarra.
 - Arreglo y prueba: el bajo usa su afinación (4 cuerdas); prueba `bajo: tablatura de 4 cuerdas…` en `packages/notation/src/instrumentos.test.ts`. Verificado con captura (`test-results/capturas/tab-bajo.png`).
 
+### BUG-010 · La vista 3D crecía sola y se metía bajo el panel de ajustes
+- Dónde: web, `apps/web/src/pages/Estudio.module.css` (`.centro`, `.lista`).
+- Cómo reproducir: abrir una pieza con "Guitarra en 3D": el ancho del lienzo pasaba de 896 a 940 y a 1068 px. Con un nombre de pieza largo, el panel izquierdo salía cortado.
+- Causa: una columna de cuadrícula sin medida mínima (`1fr`) crece con su contenido; el lienzo se ajustaba a la columna y la columna al lienzo.
+- Arreglo y prueba: `grid-template-columns: minmax(0, 1fr)`. Medido después: se queda en 896 px.
+
 ### BUG-009 · Los sonidos de guitarra, bajo y batería no bajaban al abrir el estudio
 - Dónde: web, `apps/web/src/studio/audio.ts` (`preloadSiHaceFalta`).
 - Cómo reproducir: abrir `/estudio?instrumento=guitarra` sin haber tocado nada: no se pedía ningún archivo de `/instrumentos/` hasta el primer Reproducir, que empezaba a sonar con la guitarra sintetizada.

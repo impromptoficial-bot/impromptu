@@ -309,15 +309,15 @@ export function SettingsPanel() {
                 checked={settings.show.perspectiva !== false}
                 onChange={(perspectiva) => setShow({ perspectiva })}
               />
-              {instrumento === 'guitar' && (
-                <Switch
-                  label="Flechas de rasgueo"
-                  checked={settings.show.strums !== false}
-                  onChange={(strums) => setShow({ strums })}
-                />
-              )}
               {parteDeAbajo}
             </>
+          )}
+          {instrumento === 'guitar' && (
+            <Switch
+              label="Flechas de rasgueo"
+              checked={settings.show.strums !== false}
+              onChange={(strums) => setShow({ strums })}
+            />
           )}
           {instrumento === 'guitar' && (
             <>

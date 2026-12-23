@@ -8,7 +8,10 @@ import type { Page } from '@playwright/test';
 async function abrirPrueba(page: Page, nombre: RegExp, instrumento: RegExp, desde = 0) {
   await page.goto('/estudio');
   await page.getByRole('button', { name: nombre }).filter({ hasText: instrumento }).first().click();
-  await expect(page.getByRole('button', { name: /Reproducir/ }).first()).toBeEnabled();
+  // Con el equipo ocupado, abrir la pieza puede pasar de los 5 s por omisión.
+  await expect(page.getByRole('button', { name: /Reproducir/ }).first()).toBeEnabled({
+    timeout: 30_000,
+  });
   // Ir a un momento de la pieza con la línea de tiempo (Mayús + → avanza 10 s, → 2 s).
   if (desde > 0) {
     await page.getByRole('slider', { name: /Línea de tiempo/ }).focus();
@@ -179,7 +182,11 @@ test('piano con acabado de calidad: notas redondeadas, teclado realista, humo (p
     await page.getByRole('button', { name: 'Reproducir', exact: true }).click();
     await page.waitForTimeout(espera);
     const pausar = page.getByRole('button', { name: 'Pausar', exact: true });
-    if (await pausar.isVisible()) await pausar.click();
+    // La pieza puede acabarse entre mirar y tocar: entonces ya está en pausa y el botón no existe.
+    if (await pausar.isVisible()) await pausar.click({ timeout: 5000 }).catch(() => undefined);
+    await expect(page.getByRole('button', { name: 'Reproducir', exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
   };
   await momento(1200);
   await page.screenshot({ path: 'test-results/capturas/fase11-piano-arriba.png' });
@@ -238,7 +245,10 @@ test('guitarra en 3D: las tres cámaras (pedido 63)', async ({ page }, info) => 
     .filter({ hasText: /Guitarra/ })
     .first()
     .click();
-  await expect(page.getByRole('button', { name: /Reproducir/ }).first()).toBeEnabled();
+  // Con el equipo ocupado, abrir la pieza puede pasar de los 5 s por omisión.
+  await expect(page.getByRole('button', { name: /Reproducir/ }).first()).toBeEnabled({
+    timeout: 30_000,
+  });
   await page.getByRole('switch', { name: 'Guitarra en 3D' }).click();
   const lienzo = page.getByRole('img', { name: 'Guitarra en 3D' });
   await expect(lienzo).toBeVisible({ timeout: 30_000 });
@@ -253,7 +263,11 @@ test('guitarra en 3D: las tres cámaras (pedido 63)', async ({ page }, info) => 
     await page.getByRole('button', { name: 'Reproducir', exact: true }).click();
     await page.waitForTimeout(1800);
     const pausar = page.getByRole('button', { name: 'Pausar', exact: true });
-    if (await pausar.isVisible()) await pausar.click();
+    // La pieza puede acabarse entre mirar y tocar: entonces ya está en pausa y el botón no existe.
+    if (await pausar.isVisible()) await pausar.click({ timeout: 5000 }).catch(() => undefined);
+    await expect(page.getByRole('button', { name: 'Reproducir', exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
     await lienzo.screenshot({ path: `test-results/capturas/guitarra3d-${archivo}.png` });
   }
   // Como las capturas de Whammy que mandó Jacobo: vertical, cámara baja, la Roja superstrat.

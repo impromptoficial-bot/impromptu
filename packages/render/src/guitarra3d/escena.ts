@@ -1,4 +1,4 @@
-import { AFINACIONES, asignarTrastes, conTecnicas } from '@impromptu/core';
+import { AFINACIONES, asignarTrastes, beatGrid, conTecnicas } from '@impromptu/core';
 import type { NoteEvent, Take, Tecnica } from '@impromptu/core';
 import type { Object3D } from 'three';
 import {
@@ -43,6 +43,9 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { COLOR_CUERDA } from '../instrumentos';
+import { rasgueos } from '../rasgueo';
+import { destacado, golpeActual, marcarRepetidos } from './rasgueos3d';
+import type { Rasgueo3D } from './rasgueos3d';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { alinear } from './alinear';
 import { leerRecorridos, puntoCuerda, radioCuerda, trazoCuerda, tuboCuerda } from './cuerdas';
@@ -142,6 +145,8 @@ interface NotaCuerda {
   hacia?: number;
   /** Cuándo empieza la nota a la que se desliza. */
   llega?: number;
+  /** Golpe de rasgueo al que pertenece (índice en `golpes`). */
+  golpe?: number;
 }
 
 export class Guitarra3D {
@@ -168,6 +173,10 @@ export class Guitarra3D {
   private vibraciones: Mesh<BufferGeometry, MeshBasicMaterial>[] = [];
   private numCuerdas = 6;
   private notas: NotaCuerda[] = [];
+  /** Rasgueos de la guitarra y sus flechas junto al mástil. */
+  private golpes: Rasgueo3D[] = [];
+  private readonly flechas: Sprite[] = [];
+  private verFlechas = true;
   private readonly visibles: NotaVisible[] = [];
   private readonly texturasNumero = new Map<number, CanvasTexture>();
   private readonly texturasEtiqueta = new Map<string, CanvasTexture>();
@@ -275,6 +284,13 @@ export class Guitarra3D {
     const conTraste = conTecnicas(
       asignarTrastes(originales, bajo ? AFINACIONES.bajo : AFINACIONES.estandar),
     );
+    const golpes = bajo
+      ? []
+      : rasgueos(
+          conTraste,
+          take ? beatGrid(take.tempoMap, take.timeSignature, take.duration + 2) : [],
+        );
+    const golpeDe = new Map(golpes.flatMap((g, i) => g.ids.map((id) => [id, i] as const)));
     const lista: NotaCuerda[] = [];
     for (const n of conTraste) {
       if (n.string === undefined || n.fret === undefined) continue;
@@ -285,6 +301,7 @@ export class Guitarra3D {
         traste: n.fret,
         ...(n.tecnica ? { tecnica: n.tecnica } : {}),
         ...(n.bend !== undefined ? { bend: n.bend } : {}),
+        ...(golpeDe.has(n.id) ? { golpe: golpeDe.get(n.id)! } : {}),
       });
     }
     lista.sort((a, b) => a.start - b.start);
@@ -302,6 +319,9 @@ export class Guitarra3D {
       ultima.set(n.cuerda, n);
     }
     this.notas = lista;
+    this.golpes = marcarRepetidos(
+      golpes.map((g, i) => ({ ...g, notas: lista.filter((n) => n.golpe === i) })),
+    );
   }
 
   /**
@@ -374,7 +394,7 @@ export class Guitarra3D {
             sh.fragmentShader = sh.fragmentShader.replace(
               '#include <metalnessmap_fragment>',
               '#include <metalnessmap_fragment>\n' +
-                'roughnessFactor = max(roughnessFactor, mix(0.24, 0.42, metalnessFactor));',
+                'roughnessFactor = max(roughnessFactor, mix(0.24, 0.58, metalnessFactor));',
             );
           };
       }
@@ -458,6 +478,11 @@ export class Guitarra3D {
   /** Borde de neón en el contorno del cuerpo (como Whammy). */
   setNeon(on: boolean): void {
     this.neon.fuerza.value = on ? 1 : 0;
+  }
+
+  /** Flechas de rasgueo (abajo o arriba) junto al mástil. */
+  setRasgueos(on: boolean): void {
+    this.verFlechas = on;
   }
 
   /**
@@ -829,13 +854,19 @@ export class Guitarra3D {
     let pisados = Infinity;
     let suma = 0;
     let cuantas = 0;
+    const actual = golpeActual(this.golpes, t);
+    const ventana = this.ventanaRasgueo();
     for (let i = Math.max(0, lo - 40); i < this.notas.length && usadas < MAX_NOTAS; i++) {
       const n = this.notas[i]!;
       if (n.start > t + VENTANA) break;
       if (n.end < t - 0.3) continue;
+      // Desde arriba la altura no se ve: los golpes repetidos se amontonarían sobre el acorde.
+      if (n.golpe !== undefined && n.start > t + ventana && this.golpes[n.golpe]!.repite) continue;
       const p = posicionNota(n.cuerda, n.traste, this.numCuerdas, this.anchos);
       const v = this.nota(usadas++);
-      v.disco.scale.setScalar(esc);
+      // Un rasgueo que repite el acorde cae pequeño y sin número: la forma ya está en el mástil.
+      const grande = n.golpe === undefined || destacado(this.golpes, n.golpe, actual);
+      v.disco.scale.setScalar(grande ? esc : esc * 0.5);
       // Al aire no se pisa nada: un aro sobre la cejuela, no una ficha dentro de un traste.
       v.disco.geometry = n.traste > 0 ? this.ficha : this.aro;
       v.numero.scale.set(0.012 * esc, 0.012 * esc, 1);
@@ -864,17 +895,17 @@ export class Guitarra3D {
         v.disco.visible = true;
         v.numero.position.set(p.x, y + 0.012 * esc, p.z);
         v.numero.material.map = this.texturaNumero(n.traste);
-        v.numero.visible = true;
+        v.numero.visible = grande;
         // Estela de luz hacia arriba.
         const largo = Math.min(0.035, ALTURA_CAIDA - (y - 0.006));
         v.estela.scale.set(1, Math.max(0.001, largo) / 0.1, 1);
         v.estela.position.set(p.x, y + largo / 2, p.z);
         v.estela.material.color.copy(color);
         v.estela.material.opacity = 0.22;
-        v.estela.visible = largo > 0.005;
+        v.estela.visible = grande && largo > 0.005;
         // Anillo en el traste que se cierra cuando la nota está por llegar.
         const k = 1 - Math.min(1, falta / 0.8);
-        v.anillo.visible = k > 0;
+        v.anillo.visible = grande && k > 0;
         v.anillo.position.set(p.x, 0.0035, p.z);
         v.anillo.scale.setScalar((2.4 - 1.4 * k) * esc);
         v.anillo.material.color.copy(color);
@@ -896,7 +927,7 @@ export class Guitarra3D {
         v.disco.visible = apaga > 0;
         v.numero.position.set(p.x + corrido.x, 0.006 + 0.012 * esc, p.z + corrido.z);
         v.numero.material.map = this.texturaNumero(n.traste);
-        v.numero.visible = apaga > 0;
+        v.numero.visible = grande && apaga > 0;
         v.estela.visible = false;
         const onda = Math.min(1, (t - n.start) / 0.35);
         // Un ligado (hammer, pull) o un slide no se pulsa con la púa: no hay golpe.
@@ -905,7 +936,8 @@ export class Guitarra3D {
         v.anillo.position.set(p.x, 0.0035, p.z);
         v.anillo.scale.setScalar((1 + onda * (n.tecnica === 'tap' ? 3.5 : 2.5)) * esc);
         v.anillo.material.color.copy(n.tecnica === 'tap' ? BLANCO : color);
-        v.anillo.material.opacity = 0.9 * (1 - onda);
+        // Seis ondas a la vez taparían el acorde: en un rasgueo van tenues.
+        v.anillo.material.opacity = (n.golpe === undefined ? 0.9 : 0.35) * (1 - onda);
       }
       if (falta < 1.5) {
         suma += p.x;
@@ -917,6 +949,7 @@ export class Guitarra3D {
       v.disco.visible = v.numero.visible = v.estela.visible = v.anillo.visible = false;
       v.etiqueta.visible = v.cinta.visible = false;
     }
+    this.actualizarFlechas(t, Math.max(0, actual), esc);
     // Las cuerdas que suenan se encienden y tiemblan.
     this.cuerdas.forEach((c, i) => {
       const suena = sonando.get(i + 1);
@@ -934,6 +967,42 @@ export class Guitarra3D {
     if (Number.isFinite(pisados)) this.manoTraste = pisados;
     // La cámara sigue la zona del mástil donde se está tocando.
     if (cuantas > 0) this.foco += (suma / cuantas - this.foco) * this.seguir(0.04);
+  }
+
+  /** Con cuánta anticipación se ven los rasgueos (desde arriba solo el que viene). */
+  private ventanaRasgueo(): number {
+    return this.camara === 'arriba' ? 0.3 : VENTANA;
+  }
+
+  /**
+   * Una flecha por rasgueo, en una columna al lado de las cuerdas graves: cae a la par del acorde y
+   * destella al llegar. Colores de la vista plana: ámbar abajo, menta arriba.
+   */
+  private actualizarFlechas(t: number, desde: number, esc: number): void {
+    let usadas = 0;
+    const ventana = this.ventanaRasgueo();
+    const z = -(this.anchos[1] / 2 + 0.016);
+    for (let i = desde; this.verFlechas && i < this.golpes.length; i++) {
+      const g = this.golpes[i]!;
+      const falta = g.time - t;
+      if (falta > ventana) break;
+      const apaga = falta > 0 ? 1 - 0.6 * (falta / VENTANA) : 1 + falta / 0.2;
+      if (apaga <= 0) continue;
+      let f = this.flechas[usadas];
+      if (!f) {
+        f = new Sprite(new SpriteMaterial({ depthTest: false, transparent: true }));
+        this.scene.add(f);
+        this.flechas.push(f);
+      }
+      usadas++;
+      f.material.map = this.texturaFlecha(g.dir);
+      f.material.opacity = apaga;
+      const cerca = falta > 0 ? 1 - 0.4 * Math.min(1, falta / 0.8) : 1.25;
+      f.scale.setScalar(0.017 * esc * cerca);
+      f.position.set(this.foco, 0.012 + (Math.max(0, falta) / VENTANA) * ALTURA_CAIDA, z);
+      f.visible = true;
+    }
+    for (let i = usadas; i < this.flechas.length; i++) this.flechas[i]!.visible = false;
   }
 
   private nota(i: number): NotaVisible {
@@ -1086,6 +1155,36 @@ export class Guitarra3D {
       tex = new CanvasTexture(c);
       tex.colorSpace = SRGBColorSpace;
       this.texturasEtiqueta.set(texto, tex);
+    }
+    return tex;
+  }
+
+  /** Flecha de rasgueo en un círculo del color de su sentido. */
+  private texturaFlecha(dir: Rasgueo3D['dir']): CanvasTexture {
+    let tex = this.texturasEtiqueta.get(`rasgueo-${dir}`);
+    if (!tex) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 96;
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = dir === 'abajo' ? '#ff9f1c' : '#7fd1b9';
+      ctx.beginPath();
+      ctx.arc(48, 48, 44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.translate(48, 48);
+      if (dir === 'arriba') ctx.scale(1, -1);
+      ctx.strokeStyle = '#14100a';
+      ctx.lineWidth = 11;
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -24);
+      ctx.lineTo(0, 24);
+      ctx.moveTo(-18, 6);
+      ctx.lineTo(0, 24);
+      ctx.lineTo(18, 6);
+      ctx.stroke();
+      tex = new CanvasTexture(c);
+      tex.colorSpace = SRGBColorSpace;
+      this.texturasEtiqueta.set(`rasgueo-${dir}`, tex);
     }
     return tex;
   }

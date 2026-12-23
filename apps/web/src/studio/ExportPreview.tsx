@@ -49,6 +49,7 @@ export function ExportPreview({ aspect }: { aspect: Aspect }) {
           g.setCamara(opciones3d.camara);
           g.setIntro(opciones3d.intro);
           g.setNeon(opciones3d.neon);
+          g.setRasgueos(opciones3d.rasgueos);
           g.setTake(take);
           await g.setModelo(opciones3d.modelo, opciones3d.base);
           await g.setMano(opciones3d.mano);

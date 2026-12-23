@@ -51,6 +51,11 @@ describe('técnicas de guitarra (pedido 56)', () => {
     expect(r[1]!.tecnica).toBe('tap');
   });
 
+  it('una octava pulsada más fuerte (línea de bajo) no es tapping', () => {
+    const r = conTecnicas([n(0, 0.2, 1, 0, { velocity: 84 }), n(0.2, 0.4, 1, 5, { velocity: 98 })]);
+    expect(r[1]!.tecnica).toBeUndefined();
+  });
+
   it('separadas en el tiempo o en otra cuerda no son técnica', () => {
     const r = conTecnicas([n(0, 0.3, 1, 5), n(0.6, 0.9, 1, 7, { velocity: 50 })]);
     expect(r[1]!.tecnica).toBeUndefined();
