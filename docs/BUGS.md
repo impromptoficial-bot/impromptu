@@ -85,6 +85,12 @@
 - Causa: la hoja le pasaba la afinación de la guitarra también al bajo; la nota más grave del bajo no cabe en una guitarra.
 - Arreglo y prueba: el bajo usa su afinación (4 cuerdas); prueba `bajo: tablatura de 4 cuerdas…` en `packages/notation/src/instrumentos.test.ts`. Verificado con captura (`test-results/capturas/tab-bajo.png`).
 
+### BUG-011 · El sonido recortaba en los ataques de la guitarra
+- Dónde: web y PC, `packages/audio/src/maestro.ts` (en vivo y en el video exportado). Desde el pedido 32.
+- Cómo reproducir: exportar "La casa del sol naciente" o "Guitarra arpegios" y medir el audio: picos de 1,43 y 1,57 veces el máximo, y un 0,25–0,29 % de las muestras recortadas.
+- Causa: el `DynamicsCompressorNode` que hace de limitador reacciona en 1 ms y además sube el nivel por su cuenta; los ataques rápidos pasaban antes de que bajara.
+- Arreglo y prueba: un último paso que redondea los picos (hasta 0,8 no toca nada; nunca pasa de 0,96). Medido con los sonidos grabados en el trozo de rasgueos: guitarra 0,956, bajo 0,816 y batería 0,956, con 0 % recortado. Prueba: `maestro.test.ts`.
+
 ### BUG-010 · La vista 3D crecía sola y se metía bajo el panel de ajustes
 - Dónde: web, `apps/web/src/pages/Estudio.module.css` (`.centro`, `.lista`).
 - Cómo reproducir: abrir una pieza con "Guitarra en 3D": el ancho del lienzo pasaba de 896 a 940 y a 1068 px. Con un nombre de pieza largo, el panel izquierdo salía cortado.

@@ -22,6 +22,7 @@ Una entrada por sesión, la más reciente arriba.
   - La vista 3D crecía sola en el estudio y se metía bajo los ajustes, y un nombre de pieza largo cortaba el panel izquierdo (BUG-010).
   - Las octavas del bajo salían marcadas como "tap". Ahora un salto de 5 trastes o más solo es tap si no suena más fuerte que la nota anterior (web y celular).
   - El metal de las clavijas va más mate: con la cámara cerca, una de la Azul seguía deslumbrando.
+  - El sonido recortaba en los ataques de la guitarra, también en el video (BUG-011): ya no.
 - Bajo y batería (kit y carriles) revisados con la misma canción: bien, sin más cambios.
 - Pruebas: lint, typecheck (13/13), 255 unitarias y 43 de Kotlin en verde. Navegador: 57 bien y 35 que no aplican, en varias tandas. En la primera (de noche, con otro proyecto corriendo a la vez) fallaron 9 por tiempo. Repetidas con la tarjeta gráfica: 6 pasaron sin cambios y 3 después de corregir las propias pruebas (`fase11`, `seleccion`): esperas más largas, y no quedarse esperando "Pausar" si la pieza ya se acabó.
 - Probado por Jacobo: pendiente (0f).
