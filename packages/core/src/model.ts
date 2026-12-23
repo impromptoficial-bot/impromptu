@@ -116,7 +116,10 @@ export interface VisualProject {
     bigPedal?: boolean; // pedal grande, para tutoriales (ADR-017)
     pulse?: boolean; // fase 11 (pedido 18): el pulso del tempo en una esquina
     pulseSound?: boolean; // y que suene (un clic por pulso al reproducir)
-    drumView?: 'carriles' | 'kit'; // fase 11 (pedido 17): carriles o una batería real
+    drumView?: 'carriles' | 'kit' | '3d'; // fase 11 (pedido 17): carriles o una batería real
+    /** Batería 3D: desde dónde se mira y de qué color son los tambores. */
+    camaraBateria?: 'baterista' | 'publico' | 'arriba';
+    lacaBateria?: 'negra' | 'roja' | 'azul' | 'ambar';
     strums?: boolean; // fase 11: flechas de rasgueo en la guitarra (encendidas si falta)
     sticking?: boolean; // pedido 40: con qué se toca cada golpe de batería (D, I, P)
     perspectiva?: boolean;
@@ -156,6 +159,15 @@ export interface VisualProject {
     colorModo?: 'mano' | 'division' | 'pista' | 'canal' | 'nota12' | 'degradado' | 'azar';
     /** Tecla MIDI que separa las manos en el modo "división" (de ella para arriba, derecha). */
     teclaDivision?: number;
+    /** Resplandor de lo que da luz, 0 a 200 (sin valor: 90). */
+    resplandor?: number;
+    /** Sala a oscuras: cuánto se apaga el teclado, 0 a 100 (sin valor: 45). */
+    penumbra?: number;
+    /** Línea de luz sobre el teclado, 0 a 200 (sin valor: 100). */
+    lineaLuz?: number;
+    /** Polvo de luz: hasta dónde sube y cuánto se enreda, 0 a 200 (sin valor: 100). */
+    polvoAltura?: number;
+    polvoRemolino?: number;
     /** Pedido 65 (como SeeMusic): opacidad del video de las manos, 0 a 100 (sin valor: 100). */
     videoOpacidad?: number;
   };

@@ -1,4 +1,5 @@
 export {
+  bateria3dParaVideo,
   exportVideo,
   chooseFormat,
   renderPianoAudio,
@@ -11,6 +12,7 @@ export type {
   ExportResult,
   ExportError,
   OpcionesVideo3D,
+  OpcionesVideoBateria,
 } from './export';
 export { frameSize, frameCount, frameTime, fileName, TAIL, FADE_OUT, fadeOut } from './formats';
 export type { Aspect, Resolution, FrameRate } from './formats';

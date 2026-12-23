@@ -7,6 +7,7 @@ import { ColorField } from './ColorField';
 import { Opciones, Seccion } from './SeccionAjustes';
 import { CalidadDelPiano, PanelSustain, useResumenPiano } from './SonidoPiano';
 import { useStudio } from './store';
+import { bateriaEn3D } from './video3d';
 import type { KeyboardMode } from './store';
 import styles from './SettingsPanel.module.css';
 
@@ -102,6 +103,20 @@ const CAMARAS_3D = [
 const VISTAS_BATERIA = [
   { value: 'carriles', label: 'Carriles' },
   { value: 'kit', label: 'Batería real' },
+  { value: '3d', label: 'En 3D' },
+] as const;
+
+/** Batería 3D: desde dónde se mira y el color de los tambores. */
+const CAMARAS_BATERIA = [
+  { value: 'baterista', label: 'Del baterista' },
+  { value: 'publico', label: 'Del público' },
+  { value: 'arriba', label: 'Desde arriba' },
+] as const;
+const LACAS = [
+  { value: 'roja', label: 'Roja' },
+  { value: 'negra', label: 'Negra' },
+  { value: 'azul', label: 'Azul' },
+  { value: 'ambar', label: 'Ámbar' },
 ] as const;
 
 const KEYBOARDS = [
@@ -192,8 +207,10 @@ export function SettingsPanel() {
   const nombre = <T extends string>(lista: readonly { value: T; label: string }[], v: T) =>
     lista.find((o) => o.value === v)?.label ?? '';
   const deCuerdas = instrumento === 'guitar' || instrumento === 'bass';
-  // La guitarra en 3D tiene su propio escenario: no usa plantilla, tema, estilo de notas ni guías.
-  const en3d = deCuerdas && settings.show.vista3d === true;
+  // La vista 3D tiene su propio escenario: no usa plantilla, tema, estilo de notas ni guías.
+  const guitarraEn3d = deCuerdas && settings.show.vista3d === true;
+  const bateria3d = bateriaEn3D(settings, instrumento);
+  const en3d = guitarraEn3d || bateria3d;
   const kit = instrumento === 'drums' && settings.show.drumView === 'kit';
   const estilo = settings.estilo;
   const particulas = estilo?.particulas ?? 'ambas';
@@ -268,7 +285,7 @@ export function SettingsPanel() {
           {/* Pedido 63 (como Whammy): la guitarra en 3D, con su cámara. */}
           <Switch
             label="Guitarra en 3D"
-            checked={en3d}
+            checked={guitarraEn3d}
             onChange={(vista3d) => setShow({ vista3d })}
           />
           {en3d ? (
@@ -348,7 +365,11 @@ export function SettingsPanel() {
         <Seccion
           id="instrumento"
           titulo="Batería"
-          resumen={nombre(VISTAS_BATERIA, settings.show.drumView ?? 'carriles')}
+          resumen={lista(
+            nombre(VISTAS_BATERIA, settings.show.drumView ?? 'carriles'),
+            bateria3d && nombre(LACAS, settings.show.lacaBateria ?? 'roja'),
+            bateria3d && nombre(CAMARAS_BATERIA, settings.show.camaraBateria ?? 'baterista'),
+          )}
         >
           <Opciones
             label="Vista de la batería"
@@ -358,17 +379,41 @@ export function SettingsPanel() {
             onChange={(drumView) => setShow({ drumView })}
           />
           <p className="ui-secundario">
-            {kit
-              ? 'Cada pieza está donde va en una batería: los golpes bajan hasta ella.'
-              : 'Cada pieza tiene su carril y su color: los golpes caen sobre su parche.'}
+            {bateria3d
+              ? 'La batería completa, con las baquetas tocando: los golpes caen sobre cada pieza.'
+              : kit
+                ? 'Cada pieza está donde va en una batería: los golpes bajan hasta ella.'
+                : 'Cada pieza tiene su carril y su color: los golpes caen sobre su parche.'}
           </p>
+          {bateria3d && (
+            <>
+              <Opciones
+                label="Color de los tambores"
+                options={LACAS}
+                value={settings.show.lacaBateria ?? 'roja'}
+                onChange={(lacaBateria) => setShow({ lacaBateria })}
+              />
+              <Opciones
+                label="Cámara de la batería"
+                titulo="Cámara"
+                options={CAMARAS_BATERIA}
+                value={settings.show.camaraBateria ?? 'baterista'}
+                onChange={(camaraBateria) => setShow({ camaraBateria })}
+              />
+              <Switch
+                label="Intro de cámara"
+                checked={settings.show.intro3d !== false}
+                onChange={(intro3d) => setShow({ intro3d })}
+              />
+            </>
+          )}
           {/* Pedido 40: con qué se toca cada golpe (D derecha, I izquierda, P pie). */}
           <Switch
             label="Baquetas (R, L)"
             checked={settings.show.sticking !== false}
             onChange={(sticking) => setShow({ sticking })}
           />
-          {parteDeAbajo}
+          {!bateria3d && parteDeAbajo}
           <Opciones
             label="Sensibilidad del micrófono"
             options={SENSIBILIDAD}
@@ -779,8 +824,9 @@ export function SettingsPanel() {
 
       {en3d && (
         <p className="ui-secundario">
-          En 3D la guitarra tiene su propio escenario. Para elegir plantilla, tema y estilo de las
-          notas, apaga Guitarra en 3D.
+          {bateria3d
+            ? 'En 3D la batería tiene su propio escenario. Para elegir plantilla, tema y estilo de las notas, elige otra vista.'
+            : 'En 3D la guitarra tiene su propio escenario. Para elegir plantilla, tema y estilo de las notas, apaga Guitarra en 3D.'}
         </p>
       )}
     </div>

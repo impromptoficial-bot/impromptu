@@ -284,3 +284,45 @@ test('guitarra en 3D: las tres cámaras (pedido 63)', async ({ page }, info) => 
   if (await pausar.isVisible()) await pausar.click();
   await lienzo.screenshot({ path: 'test-results/capturas/guitarra3d-vertical.png' });
 });
+
+test('batería en 3D: cámaras, colores y vuelta a la vista plana', async ({ page }, info) => {
+  test.skip(info.project.name === 'celular', 'Capturas de escritorio');
+  test.setTimeout(480_000);
+  await page.goto('/estudio');
+  await page
+    .getByRole('button', { name: /rock/ })
+    .filter({ hasText: /Batería/ })
+    .first()
+    .click();
+  await expect(page.getByRole('button', { name: /Reproducir/ }).first()).toBeEnabled({
+    timeout: 30_000,
+  });
+  const vistas = page.getByRole('radiogroup', { name: 'Vista de la batería' });
+  await vistas.getByRole('radio', { name: 'En 3D' }).click();
+  const lienzo = page.getByRole('img', { name: 'Batería en 3D' });
+  await expect(lienzo).toBeVisible({ timeout: 30_000 });
+  // Sin intro, para que la captura sea de los golpes y no de la cámara llegando.
+  await page.getByRole('switch', { name: 'Intro de cámara' }).click();
+  const camaras = page.getByRole('radiogroup', { name: 'Cámara de la batería' });
+  const colores = page.getByRole('radiogroup', { name: 'Color de los tambores' });
+  for (const [camara, color, archivo] of [
+    ['Del baterista', 'Roja', 'baterista'],
+    ['Del público', 'Ámbar', 'publico'],
+    ['Desde arriba', 'Azul', 'arriba'],
+  ] as const) {
+    await camaras.getByRole('radio', { name: camara }).click();
+    await colores.getByRole('radio', { name: color }).click();
+    await page.getByRole('button', { name: 'Ir al inicio' }).click();
+    await page.getByRole('button', { name: 'Reproducir', exact: true }).click();
+    await page.waitForTimeout(1800);
+    const pausar = page.getByRole('button', { name: 'Pausar', exact: true });
+    // La pieza puede acabarse entre mirar y tocar: entonces ya está en pausa y el botón no existe.
+    if (await pausar.isVisible()) await pausar.click({ timeout: 5000 }).catch(() => undefined);
+    await lienzo.screenshot({ path: `test-results/capturas/bateria3d-${archivo}.png` });
+  }
+  // Lo que en 3D no hace nada se esconde, y al volver a los carriles regresa.
+  await expect(page.getByRole('button', { name: /^Notas/ })).toHaveCount(0);
+  await vistas.getByRole('radio', { name: 'Carriles' }).click();
+  await expect(lienzo).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Notas/ }).first()).toBeVisible();
+});

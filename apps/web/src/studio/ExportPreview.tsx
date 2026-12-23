@@ -2,7 +2,7 @@ import { Visualizer } from '@impromptu/render';
 import type { Aspect } from '@impromptu/export';
 import { useEffect, useRef } from 'react';
 import { useStudio } from './store';
-import { opcionesVideo3D } from './video3d';
+import { opcionesVideo3D, opcionesVideoBateria } from './video3d';
 import styles from './ExportDialog.module.css';
 
 /** Ancho de la miniatura (px) y cuánto dura el tramo que se repite (s). */
@@ -37,8 +37,9 @@ export function ExportPreview({ aspect }: { aspect: Aspect }) {
     const desde = Number.isFinite(primera) ? primera - 2 : 0;
     const inicio = performance.now();
     const opciones3d = opcionesVideo3D(settings, instrumento);
-    // Con la guitarra 3D se ve desde la intro, que va antes de la primera nota.
-    let desdeVideo = opciones3d ? 0 : desde;
+    const bateria = opcionesVideoBateria(settings, instrumento);
+    // En 3D se ve desde la intro, que va antes de la primera nota.
+    let desdeVideo = opciones3d || bateria ? 0 : desde;
     const crear = opciones3d
       ? import('@impromptu/render/guitarra3d').then(async ({ Guitarra3D }) => {
           const g = await Guitarra3D.create({
@@ -57,15 +58,26 @@ export function ExportPreview({ aspect }: { aspect: Aspect }) {
           desdeVideo = -g.entrada;
           return g;
         })
-      : Visualizer.create({
-          width: ancho,
-          height: alto,
-          resolution: window.devicePixelRatio || 1,
-        }).then((v) => {
-          v.setTake(take);
-          v.setSettings(settings);
-          return v;
-        });
+      : bateria
+        ? import('@impromptu/export').then(async ({ bateria3dParaVideo }) => {
+            const resolution = window.devicePixelRatio || 1;
+            const b = await bateria3dParaVideo(
+              take,
+              { width: ancho, height: alto, resolution },
+              bateria,
+            );
+            desdeVideo = -b.entrada;
+            return b;
+          })
+        : Visualizer.create({
+            width: ancho,
+            height: alto,
+            resolution: window.devicePixelRatio || 1,
+          }).then((v) => {
+            v.setTake(take);
+            v.setSettings(settings);
+            return v;
+          });
     void crear.then((v) => {
       if (!vivo) {
         v.destroy();

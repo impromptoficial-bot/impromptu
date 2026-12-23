@@ -2,6 +2,7 @@ import { Piano, Sintes, takeVoices } from '@impromptu/audio';
 import type { KeyboardCalibration, Take } from '@impromptu/core';
 import { Visualizer } from '@impromptu/render';
 import type { VisualSettings } from '@impromptu/render';
+import type { CamaraBateria, LacaBateria } from '@impromptu/render/bateria3d';
 import type { ModeloGuitarra } from '@impromptu/render/guitarra3d';
 import {
   ALL_FORMATS,
@@ -46,6 +47,8 @@ export interface ExportOptions {
    * cuadro sale de la escena 3D en vez del visualizador, con la intro de la cámara al empezar.
    */
   guitarra3d?: OpcionesVideo3D | null;
+  /** Lo mismo con la batería en 3D. */
+  bateria3d?: OpcionesVideoBateria | null;
   /** false: el video sale sin el sonido de la app (el audio propio va aparte). */
   sonido?: boolean;
   onProgress?: (progress: ExportProgress) => void;
@@ -67,11 +70,40 @@ export interface OpcionesVideo3D {
   panel: boolean;
 }
 
-/** Lo que dibuja los cuadros: el visualizador o la guitarra 3D. */
+export interface OpcionesVideoBateria {
+  camara: CamaraBateria;
+  laca: LacaBateria;
+  intro: boolean;
+  /** Las baquetas y la letra (R, L) de cada golpe. */
+  baquetas: boolean;
+}
+
+/** Lo que dibuja los cuadros: el visualizador, la guitarra 3D o la batería 3D. */
 interface Dibujante {
   canvas: HTMLCanvasElement;
   render(t: number): void;
   destroy(): void;
+}
+
+interface Dibujante3D extends Dibujante {
+  /** Segundos de intro antes de que empiece la pieza. */
+  readonly entrada: number;
+}
+
+/** La batería 3D lista para dibujar cuadros (la usan el video y su vista previa). */
+export async function bateria3dParaVideo(
+  take: Take,
+  tam: { width: number; height: number; resolution: number },
+  o: OpcionesVideoBateria,
+) {
+  const { Bateria3D } = await import('@impromptu/render/bateria3d');
+  const b = await Bateria3D.create(tam);
+  b.setCamara(o.camara);
+  b.setLaca(o.laca);
+  b.setIntro(o.intro);
+  b.setBaquetas(o.baquetas);
+  b.setTake(take);
+  return b;
 }
 
 async function guitarra3dParaVideo(take: Take, width: number, height: number, o: OpcionesVideo3D) {
@@ -170,7 +202,12 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
         : new WebMOutputFormat(),
     target: new BufferTarget(),
   });
-  const viz = opts.guitarra3d
+  const en3d: Dibujante3D | null = opts.guitarra3d
+    ? await guitarra3dParaVideo(take, width, height, opts.guitarra3d)
+    : opts.bateria3d
+      ? await bateria3dParaVideo(take, { width, height, resolution: 1 }, opts.bateria3d)
+      : null;
+  const viz = en3d
     ? null
     : await Visualizer.create({
         width,
@@ -179,10 +216,7 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
         preserveDrawingBuffer: true,
         animaciones: false,
       });
-  const guitarra = opts.guitarra3d
-    ? await guitarra3dParaVideo(take, width, height, opts.guitarra3d)
-    : null;
-  const dibujante: Dibujante = (viz ?? guitarra)!;
+  const dibujante: Dibujante = (en3d ?? viz)!;
   try {
     viz?.setTake(take);
     viz?.setSettings(opts.settings);
@@ -198,8 +232,8 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
     if (audioSource) output.addAudioTrack(audioSource);
     await output.start();
 
-    // La intro de la guitarra 3D va antes de que empiece la pieza.
-    const entrada = guitarra?.entrada ?? 0;
+    // La intro de la vista 3D va antes de que empiece la pieza.
+    const entrada = en3d?.entrada ?? 0;
     if (audioSource && audio) await audioSource.add(conSilencio(audio, entrada));
 
     const total = frameCount(take.duration + entrada, fps);

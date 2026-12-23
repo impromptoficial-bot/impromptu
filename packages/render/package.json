@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./guitarra3d": "./src/guitarra3d/index.ts"
+    "./guitarra3d": "./src/guitarra3d/index.ts",
+    "./bateria3d": "./src/bateria3d/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

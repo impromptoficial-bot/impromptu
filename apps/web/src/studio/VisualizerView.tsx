@@ -1,4 +1,5 @@
 import { Visualizer } from '@impromptu/render';
+import type { Bateria3D } from '@impromptu/render/bateria3d';
 import type { Guitarra3D } from '@impromptu/render/guitarra3d';
 import type { Background } from '@impromptu/render';
 import { useEffect, useRef, useState } from 'react';
@@ -7,6 +8,7 @@ import { useCamera } from './camera';
 import { syncVideo, useVideo } from './video';
 import { transport, useStudio } from './store';
 import type { Aspect } from './store';
+import { bateriaEn3D } from './video3d';
 import styles from './VisualizerView.module.css';
 
 const RATIO: Record<Aspect, number> = { '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1 };
@@ -120,6 +122,50 @@ export function VisualizerView({
     const m = settings.show.modelo3d ?? 'renend';
     void g3d?.setModelo(m === 'provisional' ? null : m, `${import.meta.env.BASE_URL}modelos3d/`);
   }, [g3d, settings.show.modelo3d]);
+
+  // La batería en 3D, con el mismo escenario y la misma forma de uso.
+  const usarBateria = bateriaEn3D(settings, instrumento);
+  const [b3d, setB3d] = useState<Bateria3D | null>(null);
+  useEffect(() => {
+    if (!usarBateria) return;
+    let alive = true;
+    let creada: Bateria3D | null = null;
+    void import('@impromptu/render/bateria3d').then(async ({ Bateria3D }) => {
+      const b = await Bateria3D.create({ width: 640, height: 360, enVivo: true });
+      if (!alive) return b.destroy();
+      creada = b;
+      b.canvas.className = styles.canvas ?? '';
+      b.canvas.setAttribute('aria-label', 'Batería en 3D');
+      b.canvas.setAttribute('role', 'img');
+      host3dRef.current?.appendChild(b.canvas);
+      setB3d(b);
+    });
+    return () => {
+      alive = false;
+      creada?.canvas.remove();
+      creada?.destroy();
+      setB3d(null);
+    };
+  }, [usarBateria]);
+  useEffect(() => {
+    if (!b3d) return;
+    b3d.setTake(take);
+    b3d.setIntro(settings.show.intro3d !== false);
+    transport.entrada = b3d.entrada;
+    return () => {
+      transport.entrada = 0;
+    };
+  }, [b3d, take, settings.show.intro3d]);
+  const { camaraBateria, lacaBateria, sticking } = settings.show;
+  useEffect(() => {
+    b3d?.setCamara(camaraBateria ?? 'baterista');
+    b3d?.setLaca(lacaBateria ?? 'roja');
+    b3d?.setBaquetas(sticking !== false);
+  }, [b3d, camaraBateria, lacaBateria, sticking]);
+
+  /** La vista 3D que se dibuja ahora (guitarra, bajo o batería), si hay. */
+  const vista3d = g3d ?? b3d;
+
   const selection = useStudio((s) => s.selection);
   useEffect(() => viz?.setSelection(new Set(selection)), [viz, selection]);
 
@@ -200,19 +246,19 @@ export function VisualizerView({
         w = height * ratio;
       }
       viz.resize(Math.max(1, Math.floor(w)), Math.max(1, Math.floor(h)));
-      g3d?.resize(Math.max(1, Math.floor(w)), Math.max(1, Math.floor(h)));
+      vista3d?.resize(Math.max(1, Math.floor(w)), Math.max(1, Math.floor(h)));
     };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [viz, g3d, aspect, fill, fixedRatio]);
+  }, [viz, vista3d, aspect, fill, fixedRatio]);
 
   // El bucle de dibujo lee la vista 3D de aquí (sin reiniciarse cuando aparece o se va).
-  const g3dRef = useRef<Guitarra3D | null>(null);
+  const vista3dRef = useRef<{ render(t: number): void } | null>(null);
   useEffect(() => {
-    g3dRef.current = g3d;
-  }, [g3d]);
+    vista3dRef.current = vista3d;
+  }, [vista3d]);
 
   // Bucle de dibujo.
   useEffect(() => {
@@ -252,7 +298,7 @@ export function VisualizerView({
         } else {
           viz.setVideoFrame(null);
         }
-        if (g3dRef.current) g3dRef.current.render(t);
+        if (vista3dRef.current) vista3dRef.current.render(t);
         else viz.render(t);
       }
       onFrameRef.current?.(transport.now());
@@ -272,9 +318,13 @@ export function VisualizerView({
 
   return (
     <div ref={stageRef} className={styles.stage} data-fill={fill}>
-      {/* Con la guitarra en 3D, el visualizador plano se esconde (sigue vivo para volver). */}
-      <div ref={hostRef} className={styles.host} style={g3d ? { display: 'none' } : undefined} />
-      {usar3d && <div ref={host3dRef} className={styles.host} />}
+      {/* Con la vista 3D, el visualizador plano se esconde (sigue vivo para volver). */}
+      <div
+        ref={hostRef}
+        className={styles.host}
+        style={vista3d ? { display: 'none' } : undefined}
+      />
+      {(usar3d || usarBateria) && <div ref={host3dRef} className={styles.host} />}
       <div ref={cajaRef} className={styles.zona} aria-hidden="true" />
       {failed && (
         <p className={styles.error}>

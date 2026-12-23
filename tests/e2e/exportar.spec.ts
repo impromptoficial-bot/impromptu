@@ -118,3 +118,38 @@ test('con la guitarra en 3D, el video y su vista previa salen en 3D (pedido 63)'
   await dialogo.getByRole('button', { name: 'Cancelar' }).click();
   await expect(avance).toHaveCount(0);
 });
+
+test('con la batería en 3D, el video y su vista previa salen en 3D', async ({ page }, info) => {
+  test.skip(info.project.name === 'celular', 'Exportar está en el estudio de escritorio');
+  // Igual que con la guitarra: se comprueba que el video avanza; el archivo completo, con GPU.
+  test.setTimeout(300_000);
+  await page.goto('/estudio');
+  await page
+    .getByRole('button', { name: /rock/ })
+    .filter({ hasText: /Batería/ })
+    .first()
+    .click();
+  await expect(page.getByRole('button', { name: /Reproducir/ }).first()).toBeEnabled({
+    timeout: 30_000,
+  });
+  await page
+    .getByRole('radiogroup', { name: 'Vista de la batería' })
+    .getByRole('radio', { name: 'En 3D' })
+    .click();
+  await expect(page.getByRole('img', { name: 'Batería en 3D' })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Exportar video' }).first().click();
+  const dialogo = page.getByRole('dialog', { name: 'Exportar video' });
+  const previa = dialogo.getByRole('img', { name: 'Vista previa del video' }).locator('canvas');
+  await expect(previa).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(2500);
+  await previa.screenshot({ path: `test-results/capturas/exportar-bateria3d-previa.png` });
+  await dialogo.getByRole('radio', { name: '30 fps' }).click();
+  await dialogo.getByRole('button', { name: 'Exportar', exact: true }).click();
+  const avance = dialogo.getByRole('progressbar');
+  await expect(dialogo.getByText('Dibujando cuadros')).toBeVisible({ timeout: 90_000 });
+  await expect
+    .poll(async () => Number(await avance.getAttribute('aria-valuenow')), { timeout: 150_000 })
+    .toBeGreaterThan(0);
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(avance).toHaveCount(0);
+});

@@ -14,6 +14,21 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-23 · Batería en 3D (sin verificar por Jacobo)
+- Pedido: "sigue mirando la batería, quizá se pueda ver mejor".
+- Hecho (web y PC; el celular no tiene vista 3D):
+  - Vista nueva en Ajustes → Batería → Vista → **En 3D**, junto a Carriles y Batería real, que siguen igual. Código en `packages/render/src/bateria3d`:
+    - `kit.ts`: dónde va cada pieza, con medidas reales y para diestro.
+    - `cuerpo.ts`: tambores, platillos, soportes, pedales y tarima, hechos con código. No hay modelos descargados ni licencias que cuidar.
+    - `golpes3d.ts`: el movimiento, que sale solo del tiempo de la pieza (igual en vivo y en el video).
+    - `escena.ts`: luces, golpes que caen, chispas y cámaras.
+  - Los golpes caen sobre su pieza con su color: ficha llena, aro para el hi-hat abierto y barra para los pedales. Las dos baquetas tocan con la mano que ya decidía `baquetas.ts` (cinta ámbar la derecha, cian la izquierda). Los platillos se mecen, el hi-hat abre, la maza pega y el filo de la tarima late con el bombo.
+  - Ajustes: color de los tambores (roja, negra, azul, ámbar), cámara (del baterista, del público, desde arriba), intro de cámara y baquetas.
+  - El video exportado y su vista previa salen igual que la pantalla. En vertical los golpes caen desde más alto.
+- Pruebas: 11 unitarias nuevas y 2 de navegador (`fase11.spec.ts` y `exportar.spec.ts`), que pasan con tarjeta gráfica. Capturas en `test-results/capturas/bateria3d-*.png`.
+- Videos de "La casa del sol naciente" con mano y sin mano exportados de nuevo (1080p, 100,8 s) en `D:\Impromptu-videos\guitarra 3D`. Revisados por cuadros y por volumen; falta que Jacobo los vea.
+- No se hizo: exportar una canción completa de batería en 3D ni medir los fps en pantalla de esta vista.
+
 ### 2026-12-23 · Guitarra 3D: panel de acorde y tablatura, cámara que espera, intro antes de tocar
 - Pedidos de Jacobo al ver el video de la canción: "se satura muchísimo la pantalla, la nota 1 tapa la 2, también las técnicas tapan"; "a la derecha o a la izquierda, que aparezca la forma del acorde y cuál es, y en el rasgueo la tablatura moviéndose al mismo tiempo; si el video es vertical, abajo en un cuadrito"; "del 17 al 3 debería esperar a que se toque la última nota y después bajar durísimo"; "la guitarra debería aparecer primero y luego comenzar a tocar"; "el audio está perfecto, bájale un tris".
 - **Panel** (`guitarra3d/panel.ts`): nombre del acorde (cifrado y en español), su diagrama con cejilla, y debajo la tablatura que corre con las flechas del rasgueo, las técnicas y los compases. En un solo dice la nota o la técnica que suena. A la derecha con la cámara Baja; abajo en vertical, De frente y Desde arriba; en el bajo, solo tablatura. Sale igual en el video. Se apaga en Ajustes → Guitarra → "Acorde y tablatura al lado". Cuesta unos 0,5 ms por cuadro.

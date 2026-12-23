@@ -1,4 +1,4 @@
-import type { OpcionesVideo3D } from '@impromptu/export';
+import type { OpcionesVideo3D, OpcionesVideoBateria } from '@impromptu/export';
 import type { Instrument } from '@impromptu/core';
 import type { VisualSettings } from '@impromptu/render';
 
@@ -22,5 +22,24 @@ export function opcionesVideo3D(
     neon: show.neon3d !== false,
     rasgueos: show.strums !== false,
     panel: show.panel3d !== false,
+  };
+}
+
+/** ¿La batería se ve en 3D? */
+export const bateriaEn3D = ({ show }: VisualSettings, instrumento: Instrument): boolean =>
+  instrumento === 'drums' && show.drumView === '3d';
+
+/** Lo mismo para la batería: si el estudio la muestra en 3D, el video sale igual. */
+export function opcionesVideoBateria(
+  settings: VisualSettings,
+  instrumento: Instrument,
+): OpcionesVideoBateria | null {
+  if (!bateriaEn3D(settings, instrumento)) return null;
+  const { show } = settings;
+  return {
+    camara: show.camaraBateria ?? 'baterista',
+    laca: show.lacaBateria ?? 'roja',
+    intro: show.intro3d !== false,
+    baquetas: show.sticking !== false,
   };
 }
