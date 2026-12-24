@@ -150,6 +150,11 @@ Con eso Claude sube las muestras y el modelo, y las apps los descargan la primer
 
 ### Para que pruebe Jacobo
 0g. **Panel de acorde y tablatura, cámara e intro (2026-12-23, sin verificar por Jacobo):** ver los dos videos de "La casa del sol naciente" (con mano y sin mano) y decir si ya no se satura, si el panel se lee en el celular (vertical) y si la mano ayuda o estorba. Los dos videos ya llevan las cuerdas en su lugar (BUG-012) y las notas sueltas que se quitan antes. Con su visto bueno se compilan PC y celular 0.3.0.
+0j. **Mano de la guitarra 3D más natural (Jacobo, 2026-12-23, al ver el video; por hacer, dijo que no es urgente):** la mano le gustó mucho, pero hay momentos en que se ve forzada. Su ejemplo: el **índice sube a la 5.ª o 6.ª cuerda cuando estaba abajo**. Lo que parece causarlo, leyendo `packages/render/src/guitarra3d/mano3d.ts` (sin comprobar en imagen):
+     - La palma nunca gira (`SUBE` y `PALMA` son fijos): solo se corre. Una mano real gira la muñeca y adelanta el codo para llegar a las graves.
+     - El dedo cruza todas las cuerdas en 0,14 s (`BAJA`) y en línea recta, sin levantarse, sin importar cuánto recorre.
+     - La mano se acerca a las graves según la posición (`lugar.grave`); si el dedo no llega, se empuja entera de golpe.
+     - Ideas: girar la muñeca según la cuerda, empezar antes los recorridos largos, llevar la yema en arco y que los otros dedos acompañen. Comparar antes y después en ese mismo pasaje del video.
 0h. **Batería en 3D (2026-12-23, sin verificar por Jacobo):** Ajustes → Batería → Vista → En 3D. Decir si se ve bien, qué color y qué cámara van por defecto (`// PROVISIONAL`: roja y del baterista) y si debe ser la vista de entrada en vez de Carriles.
 0i. **Efectos del piano y editor (2026-12-23, sin verificar por Jacobo):** Ajustes → Estilos y Efectos. Decir si la luz se parece a lo que busca, si de entrada es mucha o poca (`// PROVISIONAL`: resplandor 90, penumbra 45), qué estilos sobran o faltan, y si su equipo va fluido. El celular todavía no los tiene.
 0f. **Rasgueos en 3D y versión 0.3.0 (2026-12-22, sin verificar por Jacobo):** abrir "La casa del sol naciente" en guitarra, bajo y batería; que el acorde se lea y que las flechas ayuden a seguir el ritmo. Instalar la 0.3.0 encima de la 0.2.0 en la PC y en el celular y comprobar que las grabaciones siguen ahí.
