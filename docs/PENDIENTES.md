@@ -150,11 +150,22 @@ Con eso Claude sube las muestras y el modelo, y las apps los descargan la primer
 
 ### Para que pruebe Jacobo
 0g. **Panel de acorde y tablatura, cámara e intro (2026-12-23, sin verificar por Jacobo):** ver los dos videos de "La casa del sol naciente" (con mano y sin mano) y decir si ya no se satura, si el panel se lee en el celular (vertical) y si la mano ayuda o estorba. Los dos videos ya llevan las cuerdas en su lugar (BUG-012) y las notas sueltas que se quitan antes. Con su visto bueno se compilan PC y celular 0.3.0.
-0j. **Mano de la guitarra 3D más natural (Jacobo, 2026-12-23, al ver el video; por hacer, dijo que no es urgente):** la mano le gustó mucho, pero hay momentos en que se ve forzada. Su ejemplo: el **índice sube a la 5.ª o 6.ª cuerda cuando estaba abajo**. Lo que parece causarlo, leyendo `packages/render/src/guitarra3d/mano3d.ts` (sin comprobar en imagen):
-     - La palma nunca gira (`SUBE` y `PALMA` son fijos): solo se corre. Una mano real gira la muñeca y adelanta el codo para llegar a las graves.
-     - El dedo cruza todas las cuerdas en 0,14 s (`BAJA`) y en línea recta, sin levantarse, sin importar cuánto recorre.
-     - La mano se acerca a las graves según la posición (`lugar.grave`); si el dedo no llega, se empuja entera de golpe.
-     - Ideas: girar la muñeca según la cuerda, empezar antes los recorridos largos, llevar la yema en arco y que los otros dedos acompañen. Comparar antes y después en ese mismo pasaje del video.
+0j. **Mano de la guitarra 3D más natural (Jacobo, 2026-12-23, al ver el video; anotado, NO empezar hasta que él lo diga):** la mano le gustó mucho, pero hay momentos en que se ve forzada. Su ejemplo: el **índice sube a la 5.ª o 6.ª cuerda cuando estaba abajo**. Comprobado cuadro a cuadro:
+     - El índice se estira hacia su próxima cuerda casi un segundo antes, cuando la mano todavía está en las agudas; por eso queda en diagonal.
+     - Los dedos que esperan saltan de una cuerda a otra de un cuadro al siguiente, sin recorrido.
+     - En el slide la mano se adelanta unos dos trastes y suelta la nota en vez de arrastrarla.
+     - La palma nunca gira (`SUBE` y `PALMA` son fijos en `packages/render/src/guitarra3d/mano3d.ts`).
+     - Arreglo pensado: que los dedos esperen donde está la mano, muñeca que gira, recorridos en arco y con tiempo según la distancia.
+     - Empezado y guardado aparte, **sin probar ni terminar**: `D:/.cache/claude-tmp/mano-0j/plan-de-dedos.patch` (con las tiras de cuadros del antes).
+0k. **La mano en cada técnica y el tapping con la otra mano (Jacobo, 2026-12-23; anotado, NO empezar hasta que él lo diga):** bend empujado entre varios dedos, slide arrastrado, hammer que cae de golpe, pull que tira de la cuerda, y la mano derecha entrando sobre el mástil para el tapping. Pide probarlo con una canción de Polyphia que tenga tapping.
+     - La candidata es "40oz". Es música con derechos: solo se probaría en su PC, sin subirla al repo ni a la web. No se bajaron copias de la tablatura; si Jacobo la tiene, que la deje en Descargas. Si no, un estudio corto original con tapping.
+     - Un MIDI no guarda cuerda, traste ni técnica: hay que ver cómo entran a la app.
+     - Error posible en `packages/core/src/tecnicas.ts`: después de un tapping, bajar tres trastes o más se marca como slide y debería ser pull-off.
+0l. **Bajo en 3D de verdad (Jacobo, 2026-12-23; anotado, NO empezar hasta que él lo diga):** hoy es la misma guitarra con cuatro cuerdas: seis clavijas (dos sin cuerda), pastillas y cuerpo de guitarra, y escala de 64,8 cm. Falta:
+     - Modelo propio con cuatro clavijas y sus pastillas, hecho en Blender (recomendado) o bajado de Sketchfab con licencia libre.
+     - Escala real de unos 86 cm, con los trastes más separados.
+     - Mano derecha que toque con índice y medio, además de la púa.
+     - Exportar una canción completa de bajo y revisarla.
 0h. **Batería en 3D (2026-12-23, sin verificar por Jacobo):** Ajustes → Batería → Vista → En 3D. Decir si se ve bien, qué color y qué cámara van por defecto (`// PROVISIONAL`: roja y del baterista) y si debe ser la vista de entrada en vez de Carriles.
 0i. **Efectos del piano y editor (2026-12-23, sin verificar por Jacobo):** Ajustes → Estilos y Efectos. Decir si la luz se parece a lo que busca, si de entrada es mucha o poca (`// PROVISIONAL`: resplandor 90, penumbra 45), qué estilos sobran o faltan, y si su equipo va fluido. El celular todavía no los tiene.
 0f. **Rasgueos en 3D y versión 0.3.0 (2026-12-22, sin verificar por Jacobo):** abrir "La casa del sol naciente" en guitarra, bajo y batería; que el acorde se lea y que las flechas ayuden a seguir el ritmo. Instalar la 0.3.0 encima de la 0.2.0 en la PC y en el celular y comprobar que las grabaciones siguen ahí.
