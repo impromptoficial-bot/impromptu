@@ -82,8 +82,11 @@ export function editar(
       (x) => x.pitch === n.pitch && Math.abs(x.start - n.start) < porDiv * 1.5,
     );
     if (!o) continue;
-    if (o.string !== undefined) n.string = o.string;
-    if (o.fret !== undefined) n.fret = o.fret;
+    // La hoja ya trae cuerda y traste (también los dos de un unísono).
+    if (n.string === undefined && o.string !== undefined) {
+      n.string = o.string;
+      n.fret = o.fret;
+    }
     if (o.finger !== null) {
       n.finger = o.finger;
       n.fingerSource = o.fingerSource;

@@ -51,7 +51,9 @@ const METERS = [
   { value: '2/4', label: '2/4' },
   { value: '6/8', label: '6/8' },
 ] as const;
-type Meter = (typeof METERS)[number]['value'];
+type Meter = `${number}/${number}`;
+const compasDe = (t: Take | null): Meter =>
+  t?.timeSignature ? `${t.timeSignature[0]}/${t.timeSignature[1]}` : '4/4';
 
 const SOURCE_TEXT = {
   'tempo-map': 'del archivo',
@@ -139,10 +141,26 @@ export function ScoreTab({ compact = false }: { compact?: boolean }) {
   const instrumento = take ? instrumentoDe(take) : elegido;
   const cuerdas = esDeCuerdas(instrumento);
   const [soloTab, setSoloTab] = useState(false);
-  const [meter, setMeter] = useState<Meter>(
-    (take?.timeSignature ? `${take.timeSignature[0]}/${take.timeSignature[1]}` : '4/4') as Meter,
-  );
+  // Editor (fase 10): lo elegido en la hoja; la barra de abajo lo cambia.
+  const [seleccion, setSeleccion] = useState<Seleccion | null>(null);
+  const [meter, setMeter] = useState<Meter>(() => compasDe(take));
   const [manualBpm, setManualBpm] = useState<number | null>(null);
+  // Otra pieza con la hoja abierta (al cambiar de instrumento, por ejemplo): trae su propio
+  // compás y su tempo, no los de la anterior.
+  const [piezaVista, setPiezaVista] = useState(abierta?.id);
+  if (abierta?.id !== piezaVista) {
+    setPiezaVista(abierta?.id);
+    setMeter(compasDe(abierta));
+    setManualBpm(null);
+    setSeleccion(null);
+  }
+  // Un compás menos común (7/8, 5/4…) también se ofrece si es el de la pieza.
+  const compases = useMemo(() => {
+    const suyo = compasDe(abierta);
+    return METERS.some((m) => m.value === suyo)
+      ? METERS
+      : [...METERS, { value: suyo, label: suyo }];
+  }, [abierta]);
   const holder = useRef<HTMLDivElement>(null);
   const recorrido = useRef<ReturnType<typeof leerRecorrido> | null>(null);
   // Video de la partitura (fase 10): se arma en segundo plano (pedido 29), aunque se cambie
@@ -217,7 +235,6 @@ export function ScoreTab({ compact = false }: { compact?: boolean }) {
   const hoja = useRef<HTMLElement>(null);
 
   // Editor (fase 10): tocar una nota de la hoja la elige; la barra de abajo la cambia.
-  const [seleccion, setSeleccion] = useState<Seleccion | null>(null);
   const estado = useRef({
     seleccion,
     score: null as Score | null,
@@ -480,7 +497,7 @@ export function ScoreTab({ compact = false }: { compact?: boolean }) {
         )}
 
         <h2 className="ui-etiqueta">Compás</h2>
-        <Chips label="Compás" options={METERS} value={meter} onChange={setMeter} />
+        <Chips label="Compás" options={compases} value={meter} onChange={setMeter} />
 
         <h2 className="ui-etiqueta">Exportar</h2>
         <Button
@@ -498,7 +515,7 @@ export function ScoreTab({ compact = false }: { compact?: boolean }) {
           onClick={() =>
             download(
               midiFileName(`${base} (cuantizado)`),
-              exportMidi(quantizedTake(score)) as BlobPart,
+              exportMidi(quantizedTake(score, instrumento)) as BlobPart,
               'audio/midi',
             )
           }

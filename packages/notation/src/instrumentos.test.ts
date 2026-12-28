@@ -1,8 +1,8 @@
 import { createNoteEvent, createTake, createTrack } from '@impromptu/core';
 import type { Instrument } from '@impromptu/core';
 import { describe, expect, it } from 'vitest';
-import { buildScore } from './score';
-import { toMusicXml } from './musicxml';
+import { buildScore, splitFigures } from './score';
+import { quantizedTake, toMusicXml } from './musicxml';
 import { beatsOf } from './tempo';
 
 function toma(instrument: Instrument, pitches: number[]) {
@@ -88,5 +88,93 @@ describe('ukelele', () => {
     );
     // Do agudo: 1.ª cuerda, traste 3.
     expect(xml).toContain('<string>1</string><fret>3</fret>');
+  });
+});
+
+describe('lo que se escribe es lo que cae', () => {
+  const conPosicion = (string: number, fret: number, pitch: number, start: number, extra = {}) =>
+    createNoteEvent({
+      pitch,
+      start,
+      end: start + 0.45,
+      velocity: 90,
+      origin: 'edit',
+      string,
+      fret,
+      ...extra,
+    });
+  const hoja = (instrument: Instrument, notes: ReturnType<typeof conPosicion>[]) => {
+    const t = createTake({
+      title: 'Prueba',
+      tracks: [createTrack({ instrument, notes })],
+      tempoMap: [{ time: 0, bpm: 120 }],
+    });
+    const score = buildScore(t, { beats: beatsOf(t), instrument });
+    return { score, xml: toMusicXml(score, { instrument, soloTablatura: true }) };
+  };
+
+  it('la tablatura respeta la cuerda y el traste de la pieza', () => {
+    // Un Mi agudo en la 2.ª cuerda, traste 5: al aire sería más fácil, pero no es lo que cae.
+    const { xml } = hoja('guitar', [conPosicion(2, 5, 64, 0), conPosicion(3, 14, 69, 0.5)]);
+    expect(xml).toContain('<string>2</string><fret>5</fret>');
+    expect(xml).toContain('<string>3</string><fret>14</fret>');
+  });
+
+  it('un unísono en dos cuerdas son dos notas en la tablatura y en el MIDI cuantizado', () => {
+    const { score, xml } = hoja('guitar', [conPosicion(1, 0, 64, 0), conPosicion(2, 5, 64, 0)]);
+    expect(xml).toContain('<string>1</string><fret>0</fret>');
+    expect(xml).toContain('<string>2</string><fret>5</fret>');
+    const limpia = quantizedTake(score, 'guitar');
+    expect(limpia.tracks[0]!.instrument).toBe('guitar');
+    expect(limpia.tracks[0]!.notes.map((n) => n.string).sort()).toEqual([1, 2]);
+  });
+
+  it('los ligados y deslizados empiezan en la nota anterior de su cuerda', () => {
+    const { xml } = hoja('guitar', [
+      conPosicion(3, 5, 60, 0),
+      conPosicion(3, 7, 62, 0.5, { tecnica: 'hammer' }),
+      conPosicion(3, 9, 64, 1, { tecnica: 'slide-arriba' }),
+    ]);
+    const cuenta = (r: RegExp) => [...xml.matchAll(r)].length;
+    expect(cuenta(/<hammer-on type="start">/g)).toBe(1);
+    expect(cuenta(/<hammer-on type="stop">/g)).toBe(1);
+    expect(cuenta(/<slide type="start"/g)).toBe(1);
+    expect(cuenta(/<slide type="stop"/g)).toBe(1);
+  });
+
+  it('batería: hi-hat abierto y campana con su cabeza, y cada pieza con su sonido', () => {
+    const t = toma('drums', [42, 46, 53, 36]);
+    const xml = toMusicXml(buildScore(t, { beats: beatsOf(t), instrument: 'drums' }), {
+      instrument: 'drums',
+    });
+    expect(xml).toContain('<notehead>circle-x</notehead>');
+    expect(xml).toContain('<notehead>diamond</notehead>');
+    expect(xml).toContain('<instrument id="P1-I46"/>');
+    // MusicXML cuenta los golpes desde 1: el bombo (36) es el 37.
+    expect(xml).toContain('<midi-unpitched>37</midi-unpitched>');
+  });
+
+  it('6/8: dos pulsos de negra con puntillo, sin ligaduras de más', () => {
+    // Blanca con puntillo, y dos negras con puntillo.
+    expect(splitFigures(0, 36, 36, true)).toEqual([[0, 36]]);
+    expect(splitFigures(18, 36, 36, true)).toEqual([[18, 36]]);
+    // Una negra que empieza en la 2.ª corchea se queda entera dentro de su pulso.
+    expect(splitFigures(6, 18, 36, true)).toEqual([[6, 18]]);
+    // Y la que cruza el pulso se parte justo ahí.
+    expect(splitFigures(12, 24, 36, true)).toEqual([
+      [12, 18],
+      [18, 24],
+    ]);
+    const t = {
+      ...toma(
+        'guitar',
+        [40, 47, 52, 55, 52, 47].map((p) => p),
+      ),
+      timeSignature: [6, 8] as [number, number],
+    };
+    const xml = toMusicXml(buildScore(t, { beats: beatsOf(t), instrument: 'guitar' }), {
+      instrument: 'guitar',
+    });
+    expect(xml).toContain('<beat-unit-dot/><per-minute>80</per-minute>');
   });
 });

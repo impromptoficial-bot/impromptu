@@ -27,6 +27,16 @@ export interface ScoreEvent {
   wholeMeasure?: boolean;
   /** Pedido 56: técnica de guitarra de cada altura (solo en la primera figura de la nota). */
   tecnicas?: Record<number, string>;
+  /**
+   * Cuerda y traste de cada altura, tal como caen en la pieza. Una altura puede sonar en dos
+   * cuerdas a la vez (unísono): van las dos.
+   */
+  posiciones?: Record<number, Posicion[]>;
+}
+
+export interface Posicion {
+  string: number;
+  fret: number;
 }
 
 export interface Measure {
@@ -94,7 +104,7 @@ export function toSeconds(times: readonly number[], pos: number): number {
  * encaja: semicorcheas (de a 3) o tresillos de corchea (de a 4). Los tresillos se eligen solo si
  * encajan claramente mejor.
  */
-export function quantizeOnsets(positions: readonly number[]): number[] {
+export function quantizeOnsets(positions: readonly number[], conTresillos = true): number[] {
   const byBeat = new Map<number, number[]>();
   positions.forEach((p, i) => {
     const beat = Math.floor(p + 1 / 8);
@@ -108,6 +118,7 @@ export function quantizeOnsets(positions: readonly number[]): number[] {
         return s + Math.abs(x - Math.round(x)) / sub;
       }, 0);
     const triplets =
+      conTresillos &&
       err(3) < 0.5 * err(4) &&
       idx.some((i) => {
         const x = (positions[i]! - beat) * 3;
@@ -136,9 +147,16 @@ const FIGURES: Record<number, { type: NoteType; dots: number; triplet: boolean }
 
 /**
  * Parte un tramo [a, b) de un compás en figuras legibles: no cruza el pulso salvo que empiece
- * en uno (negra, blanca, redonda, con puntillo); los tresillos quedan dentro de su pulso.
+ * en uno (negra, blanca, redonda, con puntillo); los tresillos quedan dentro de su pulso. En los
+ * compases compuestos (6/8, 9/8, 12/8) el pulso es la negra con puntillo.
  */
-export function splitFigures(a: number, b: number, measureLength: number): [number, number][] {
+export function splitFigures(
+  a: number,
+  b: number,
+  measureLength: number,
+  compuesto = false,
+): [number, number][] {
+  if (compuesto) return figurasCompuestas(a, Math.min(b, measureLength));
   const out: [number, number][] = [];
   let pos = a;
   const stop = Math.min(b, measureLength);
@@ -164,11 +182,32 @@ export function splitFigures(a: number, b: number, measureLength: number): [numb
   return out;
 }
 
+/** Compás compuesto: los pulsos son de tres corcheas. */
+export const esCompuesto = ([n, d]: readonly [number, number]) => d === 8 && n > 3 && n % 3 === 0;
+
+const PULSO_COMPUESTO = DIV * 1.5;
+
+function figurasCompuestas(a: number, stop: number): [number, number][] {
+  const out: [number, number][] = [];
+  let pos = a;
+  while (pos < stop) {
+    const enPulso = pos % PULSO_COMPUESTO === 0;
+    const queda = Math.min(stop, (Math.floor(pos / PULSO_COMPUESTO) + 1) * PULSO_COMPUESTO) - pos;
+    // Desde un pulso: blanca o negra con puntillo. Dentro del pulso no se cruza al siguiente.
+    const len =
+      enPulso && stop - pos >= 36 ? 36 : ([18, 12, 9, 6, 3].find((o) => o <= queda) ?? queda);
+    out.push([pos, pos + len]);
+    pos += len;
+  }
+  return out;
+}
+
 interface Span {
   start: number; // divisiones absolutas
   end: number;
   pitches: number[];
   tecnicas?: Record<number, string>;
+  posiciones?: Record<number, Posicion[]>;
 }
 
 /** Acordes de un pentagrama con su duración escrita (del ritmo, no del sonido). */
@@ -177,19 +216,37 @@ function staffSpans(
   times: readonly number[],
   sustain: readonly [number, number][],
   legatoGap: number,
+  conTresillos: boolean,
 ): Span[] {
   if (notes.length === 0) return [];
   const sorted = [...notes].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
-  const onsets = quantizeOnsets(sorted.map((n) => toBeatPosition(times, n.start)));
+  const onsets = quantizeOnsets(
+    sorted.map((n) => toBeatPosition(times, n.start)),
+    conTresillos,
+  );
   const ends = sorted.map((n) => Math.round((toBeatPosition(times, n.end) * DIV) / 3) * 3);
   const chords = new Map<
     number,
-    { pitches: Set<number>; end: number; tecnicas: Record<number, string> | null }
+    {
+      pitches: Set<number>;
+      end: number;
+      tecnicas: Record<number, string> | null;
+      posiciones: Record<number, Posicion[]> | null;
+    }
   >();
   sorted.forEach((n, i) => {
-    const c = chords.get(onsets[i]!) ?? { pitches: new Set<number>(), end: 0, tecnicas: null };
+    const c = chords.get(onsets[i]!) ?? {
+      pitches: new Set<number>(),
+      end: 0,
+      tecnicas: null,
+      posiciones: null,
+    };
     c.pitches.add(n.pitch);
     if (n.tecnica) (c.tecnicas ??= {})[n.pitch] = n.tecnica;
+    if (n.string !== undefined && n.fret !== undefined) {
+      const ps = ((c.posiciones ??= {})[n.pitch] ??= []);
+      if (!ps.some((p) => p.string === n.string)) ps.push({ string: n.string, fret: n.fret });
+    }
     c.end = Math.max(c.end, ends[i]!);
     chords.set(onsets[i]!, c);
   });
@@ -213,6 +270,7 @@ function staffSpans(
       end,
       pitches: [...c.pitches].sort((a, b) => a - b),
       ...(c.tecnicas ? { tecnicas: c.tecnicas } : {}),
+      ...(c.posiciones ? { posiciones: c.posiciones } : {}),
     };
   });
 }
@@ -237,7 +295,12 @@ function sustainRanges(
 }
 
 /** Eventos de un compás para un pentagrama: figuras, silencios, ligaduras y tresillos. */
-function measureEvents(spans: readonly Span[], from: number, length: number): ScoreEvent[] {
+function measureEvents(
+  spans: readonly Span[],
+  from: number,
+  length: number,
+  compuesto: boolean,
+): ScoreEvent[] {
   const to = from + length;
   const events: ScoreEvent[] = [];
   const push = (
@@ -246,9 +309,10 @@ function measureEvents(spans: readonly Span[], from: number, length: number): Sc
     pitches: number[],
     tieIn: boolean,
     tieOut: boolean,
-    tecnicas?: Record<number, string>,
+    span?: Span,
   ) => {
-    const pieces = splitFigures(a - from, b - from, length);
+    const { tecnicas, posiciones } = span ?? {};
+    const pieces = splitFigures(a - from, b - from, length, compuesto);
     pieces.forEach(([pa, pb], i) => {
       const fig = FIGURES[pb - pa] ?? { type: '16th' as NoteType, dots: 0, triplet: false };
       events.push({
@@ -256,6 +320,7 @@ function measureEvents(spans: readonly Span[], from: number, length: number): Sc
         duration: pb - pa,
         pitches,
         ...(tecnicas && i === 0 && !tieIn ? { tecnicas } : {}),
+        ...(posiciones ? { posiciones } : {}),
         ...fig,
         tieStop: pitches.length > 0 && (i > 0 || tieIn),
         tieStart: pitches.length > 0 && (i < pieces.length - 1 || tieOut),
@@ -268,7 +333,7 @@ function measureEvents(spans: readonly Span[], from: number, length: number): Sc
     const a = Math.max(s.start, from);
     const b = Math.min(s.end, to);
     if (a > pos) push(pos, a, [], false, false);
-    push(a, b, s.pitches, s.start < from, s.end > to, s.tecnicas);
+    push(a, b, s.pitches, s.start < from, s.end > to, s);
     pos = b;
   }
   if (pos < to) push(pos, to, [], false, false);
@@ -312,6 +377,7 @@ export function buildScore(take: Take, options: ScoreOptions): Score {
   const times = beats.times;
   const time = options.timeSignature ?? take.timeSignature ?? [4, 4];
   const measureLength = Math.round(time[0] * (4 / time[1]) * DIV);
+  const compuesto = esCompuesto(time);
   const legatoGap = options.legatoGap ?? DIV;
   const instrument = options.instrument ?? 'piano';
   const piano = instrument === 'piano';
@@ -321,8 +387,8 @@ export function buildScore(take: Take, options: ScoreOptions): Score {
   const right = piano ? notes.filter((n) => (n.hand ? n.hand === 'R' : n.pitch >= 60)) : notes;
   const left = piano ? notes.filter((n) => (n.hand ? n.hand === 'L' : n.pitch < 60)) : [];
   const spans: [Span[], Span[]] = [
-    staffSpans(right, times, sustain, legatoGap),
-    staffSpans(left, times, sustain, legatoGap),
+    staffSpans(right, times, sustain, legatoGap, !compuesto),
+    staffSpans(left, times, sustain, legatoGap, !compuesto),
   ];
   const lastEnd = Math.max(0, ...spans.flat().map((s) => s.end));
   const count = Math.max(options.compasesMinimos ?? 1, Math.ceil(lastEnd / measureLength));
@@ -340,10 +406,13 @@ export function buildScore(take: Take, options: ScoreOptions): Score {
     const from = m * measureLength;
     measureTimes.push(toSeconds(times, from / DIV));
     let pedalMarks: Measure['pedals'] = [];
-    for (const [a, b] of sustain) {
+    for (const [a, hasta] of sustain) {
+      // Un pedal que nunca se suelta, o que se suelta después de la última nota, cierra al final.
+      const b = Math.min(hasta, count * measureLength);
+      const alFinal = m === count - 1 && b === from + measureLength;
       if (a >= from && a < from + measureLength)
         pedalMarks.push({ position: a - from, type: 'start' });
-      if (b >= from && b < from + measureLength)
+      if (b >= from && (b < from + measureLength || alFinal))
         pedalMarks.push({ position: b - from, type: 'stop' });
     }
     pedalMarks = mergePedalChanges(
@@ -352,8 +421,8 @@ export function buildScore(take: Take, options: ScoreOptions): Score {
     measures.push({
       number: m - first + 1,
       staves: [
-        measureEvents(spans[0], from, measureLength),
-        measureEvents(spans[1], from, measureLength),
+        measureEvents(spans[0], from, measureLength, compuesto),
+        measureEvents(spans[1], from, measureLength, compuesto),
       ],
       pedals: pedalMarks,
     });

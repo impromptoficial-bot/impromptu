@@ -1,4 +1,6 @@
 import {
+  CAMPANA_RIDE,
+  HIHAT_ABIERTO,
   afinacionDe,
   asignarTrastes,
   createNoteEvent,
@@ -10,6 +12,7 @@ import {
 } from '@impromptu/core';
 import type { Instrument, InstrumentoCuerdas, NoteEvent, PedalEvent, Take } from '@impromptu/core';
 import { spell } from './key';
+import { esCompuesto } from './score';
 import type { Score, ScoreEvent } from './score';
 
 /**
@@ -28,8 +31,12 @@ interface Escritura {
   altura?: (p: number) => string;
   /** <notehead> (por ejemplo, cruz en los platillos). */
   cabeza?: (p: number) => string;
-  /** Contenido de <technical> (cuerda y traste en la tablatura). */
-  tecnica?: (p: number) => string;
+  /** <instrument> de la nota (cada pieza de la batería es un instrumento de la parte). */
+  instrumento?: (p: number) => string;
+  /** Contenido de <technical> (cuerda y traste en la tablatura). `i`: cuál del acorde es. */
+  tecnica?: (p: number, i: number) => string;
+  /** Lo que va en <notations> antes de <technical> (el deslizado). */
+  notacion?: (p: number, i: number) => string;
 }
 
 /** Pedido 56: la técnica de guitarra dentro de <technical> (MusicXML 4). */
@@ -43,9 +50,6 @@ function tecnicaXml(t: string | undefined): string {
       return '<pull-off type="stop">P</pull-off>';
     case 'tap':
       return '<tap>T</tap>';
-    case 'slide-arriba':
-    case 'slide-abajo':
-      return '<other-technical>sl.</other-technical>';
     default:
       return '';
   }
@@ -60,14 +64,19 @@ function noteXml(e: ScoreEvent, staff: 1 | 2, fifths: number, escritura: Escritu
     tieStop: boolean,
     cabeza = '',
     tecnica = '',
+    notacion = '',
+    instrumento = '',
   ) => {
     const ties = (tieStop ? '<tie type="stop"/>' : '') + (tieStart ? '<tie type="start"/>' : '');
     const tied = (tieStop ? '<tied type="stop"/>' : '') + (tieStart ? '<tied type="start"/>' : '');
     const tuplet = !chord && e.tuplet ? `<tuplet type="${e.tuplet}" bracket="yes"/>` : '';
     const tec = tecnica ? `<technical>${tecnica}</technical>` : '';
-    const notations = tied || tuplet || tec ? `<notations>${tied}${tuplet}${tec}</notations>` : '';
+    const notations =
+      tied || tuplet || notacion || tec
+        ? `<notations>${tied}${tuplet}${notacion}${tec}</notations>`
+        : '';
     return (
-      `<note>${chord ? '<chord/>' : ''}${pitch}<duration>${e.duration}</duration>${ties}` +
+      `<note>${chord ? '<chord/>' : ''}${pitch}<duration>${e.duration}</duration>${ties}${instrumento}` +
       `<voice>${voice}</voice><type>${e.type}</type>${'<dot/>'.repeat(e.dots)}` +
       (e.triplet
         ? '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>'
@@ -101,29 +110,42 @@ function noteXml(e: ScoreEvent, staff: 1 | 2, fifths: number, escritura: Escritu
         e.tieStart,
         e.tieStop,
         escritura.cabeza?.(p) ?? '',
-        escritura.tecnica?.(p) ?? '',
+        escritura.tecnica?.(p, i) ?? '',
+        escritura.notacion?.(p, i) ?? '',
+        escritura.instrumento?.(p) ?? '',
       );
     })
     .join('');
 }
 
+/** Sonido de la parte (programa General MIDI, desde 1), para que otro programa la toque bien. */
+const sonido = (nombre: string, programa: number) =>
+  `<score-instrument id="P1-I1"><instrument-name>${nombre}</instrument-name></score-instrument>` +
+  `<midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>${programa}</midi-program></midi-instrument>`;
+
 /** Cabecera común del MusicXML. */
-function documento(score: Score, parte: string, compases: string[]): string {
+function documento(score: Score, parte: string, compases: string[], sonidos: string): string {
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n' +
     '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n' +
     '<score-partwise version="4.0">' +
     `<work><work-title>${esc(score.title)}</work-title></work>` +
     '<identification><encoding><software>Impromptu</software></encoding></identification>' +
-    `<part-list><score-part id="P1"><part-name>${parte}</part-name></score-part></part-list>` +
+    `<part-list><score-part id="P1"><part-name>${parte}</part-name>${sonidos}</score-part></part-list>` +
     `<part id="P1">${compases.join('')}</part></score-partwise>\n`
   );
 }
 
-const metronomo = (score: Score) =>
-  '<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>' +
-  `<per-minute>${Math.round(score.bpm)}</per-minute></metronome></direction-type>` +
-  `<staff>1</staff><sound tempo="${Math.round(score.bpm)}"/></direction>`;
+/** El tempo se anota en el pulso del compás: en 6/8, negra con puntillo. */
+const metronomo = (score: Score) => {
+  const compuesto = esCompuesto(score.time);
+  return (
+    '<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>' +
+    (compuesto ? '<beat-unit-dot/>' : '') +
+    `<per-minute>${Math.round(compuesto ? score.bpm / 1.5 : score.bpm)}</per-minute></metronome></direction-type>` +
+    `<staff>1</staff><sound tempo="${Math.round(score.bpm)}"/></direction>`
+  );
+};
 
 const NOMBRES = ['C', 'C', 'D', 'D', 'E', 'F', 'F', 'G', 'G', 'A', 'A', 'B'];
 const ALTERADAS = new Set([1, 3, 6, 8, 10]);
@@ -132,6 +154,12 @@ const PARTES: Readonly<Record<InstrumentoCuerdas, string>> = {
   guitar: 'Guitarra',
   bass: 'Bajo',
   ukulele: 'Ukelele',
+};
+/** Programas General MIDI: guitarra de acero, bajo con dedos y guitarra de nailon. */
+const PROGRAMAS: Readonly<Record<InstrumentoCuerdas, number>> = {
+  guitar: 26,
+  bass: 34,
+  ukulele: 25,
 };
 /** La guitarra y el bajo suenan una octava más abajo de lo escrito; el ukelele, donde se lee. */
 const CLAVES: Readonly<Record<InstrumentoCuerdas, string>> = {
@@ -143,8 +171,8 @@ const CLAVES: Readonly<Record<InstrumentoCuerdas, string>> = {
 
 /**
  * MusicXML de guitarra, bajo o ukelele (fase 9): pentagrama (la guitarra, en clave de sol octava baja) y, debajo, la
- * tablatura con cuerda y traste. Las posiciones salen del mismo algoritmo de la app
- * (`asignarTrastes`), aplicado a la partitura cuantizada.
+ * tablatura con cuerda y traste. Las posiciones son las de la pieza (lo que se ve caer); solo si
+ * faltan, o si no caben en la afinación elegida, las busca el mismo algoritmo (`asignarTrastes`).
  */
 function guitarraXml(
   score: Score,
@@ -154,15 +182,20 @@ function guitarraXml(
   soloTab = false,
 ): string {
   const measureLength = Math.round(score.time[0] * (4 / score.time[1]) * score.divisions);
-  // Posición de cada altura de cada evento.
+  // Cada nota de cada evento; un unísono en dos cuerdas son dos notas en la tablatura.
+  const enTablatura = (e: ScoreEvent) =>
+    e.pitches.flatMap((p) => {
+      const ps = e.posiciones?.[p];
+      return ps?.length ? ps.map((pos) => ({ pitch: p, ...pos })) : [{ pitch: p }];
+    });
   const pseudo: NoteEvent[] = [];
   score.measures.forEach((m, mi) =>
     m.staves[0].forEach((e, ei) =>
-      e.pitches.forEach((p, k) => {
+      enTablatura(e).forEach((nota, k) => {
         const start = (mi * measureLength + e.start) / score.divisions;
         pseudo.push(
           createNoteEvent(
-            { pitch: p, start, end: start + 0.1, velocity: 80, origin: 'edit' },
+            { ...nota, start, end: start + 0.1, velocity: 80, origin: 'edit' },
             () => `${mi}-${ei}-${k}`,
           ),
         );
@@ -170,6 +203,36 @@ function guitarraXml(
     ),
   );
   const pos = new Map(asignarTrastes(pseudo, afinacion).map((n) => [n.id, n]));
+  // Ligados y deslizados van de una nota a la siguiente de la misma cuerda: marca dónde empiezan.
+  const salidas = new Map<string, { tecnica: string; notacion: string }>();
+  const ultimaEn = new Map<number, string>();
+  score.measures.forEach((m, mi) =>
+    m.staves[0].forEach((e, ei) => {
+      const notas = enTablatura(e).map((n, k) => ({ ...n, id: `${mi}-${ei}-${k}` }));
+      for (const n of notas) {
+        const t = e.tecnicas?.[n.pitch];
+        const cuerda = pos.get(n.id)?.string;
+        const previa = cuerda === undefined ? undefined : ultimaEn.get(cuerda);
+        if (!t || !previa) continue;
+        if (t === 'hammer')
+          salidas.set(previa, {
+            tecnica: '<hammer-on type="start">H</hammer-on>',
+            notacion: '',
+          });
+        if (t === 'pull')
+          salidas.set(previa, { tecnica: '<pull-off type="start">P</pull-off>', notacion: '' });
+        if (t.startsWith('slide'))
+          salidas.set(previa, {
+            tecnica: '',
+            notacion: '<slide type="start" line-type="solid"/>',
+          });
+      }
+      for (const n of notas) {
+        const cuerda = pos.get(n.id)?.string;
+        if (cuerda !== undefined) ultimaEn.set(cuerda, n.id);
+      }
+    }),
+  );
   const lineas = afinacion.length;
   // Afinación en la tablatura: la línea 1 es la cuerda más grave.
   const afinacionXml = [...afinacion]
@@ -198,14 +261,18 @@ function guitarraXml(
     const notas = m.staves[0].map((e) => noteXml(e, 1, score.fifths)).join('');
     const tab = m.staves[0]
       .map((e, ei) => {
-        const tecnica = (p: number) => {
-          const k = e.pitches.indexOf(p);
-          const n = pos.get(`${mi}-${ei}-${k}`);
+        const id = (k: number) => `${mi}-${ei}-${k}`;
+        const tecnica = (p: number, k: number) => {
+          const n = pos.get(id(k));
           return n?.string !== undefined
-            ? `<string>${n.string}</string><fret>${n.fret}</fret>${tecnicaXml(e.tecnicas?.[p])}`
+            ? `<string>${n.string}</string><fret>${n.fret}</fret>${tecnicaXml(e.tecnicas?.[p])}${salidas.get(id(k))?.tecnica ?? ''}`
             : '';
         };
-        return noteXml(e, soloTab ? 1 : 2, score.fifths, { tecnica });
+        const notacion = (p: number, k: number) =>
+          (e.tecnicas?.[p]?.startsWith('slide') ? '<slide type="stop" line-type="solid"/>' : '') +
+          (salidas.get(id(k))?.notacion ?? '');
+        const conUnisonos = { ...e, pitches: enTablatura(e).map((n) => n.pitch) };
+        return noteXml(conUnisonos, soloTab ? 1 : 2, score.fifths, { tecnica, notacion });
       })
       .join('');
     if (soloTab) return `<measure number="${m.number}">${attributes}${tab}</measure>`;
@@ -214,18 +281,63 @@ function guitarraXml(
       `<backup><duration>${measureLength}</duration></backup>${tab}</measure>`
     );
   });
-  return documento(score, PARTES[instrumento], compases);
+  const parte = PARTES[instrumento];
+  return documento(score, parte, compases, sonido(parte, PROGRAMAS[instrumento]));
 }
 
-/** MusicXML de batería (fase 9): pentagrama de percusión, cada pieza en su lugar y los platillos con cruz. */
+/**
+ * Cabeza de cada golpe: cruz en los platillos, cruz en círculo en el hi-hat abierto, rombo en la
+ * campana del ride, triángulo en el cencerro y cruz en el aro de la caja.
+ */
+function cabezaDe(nota: number): string {
+  if (nota === HIHAT_ABIERTO) return 'circle-x';
+  if (nota === CAMPANA_RIDE) return 'diamond';
+  if (nota === 56) return 'triangle';
+  if (nota === 37) return 'x';
+  return piezaDeNota(nota)?.cruz ? 'x' : '';
+}
+
+/** MusicXML de batería (fase 9): pentagrama de percusión, cada pieza en su lugar y su cabeza. */
 function bateriaXml(score: Score): string {
   const escritura: Escritura = {
     altura: (p) => {
       const pieza = piezaDeNota(p);
       return `<unpitched><display-step>${pieza?.paso ?? 'C'}</display-step><display-octave>${pieza?.octava ?? 5}</display-octave></unpitched>`;
     },
-    cabeza: (p) => (piezaDeNota(p)?.cruz ? '<notehead>x</notehead>' : ''),
+    cabeza: (p) => {
+      const cabeza = cabezaDe(p);
+      return cabeza ? `<notehead>${cabeza}</notehead>` : '';
+    },
+    instrumento: (p) => `<instrument id="P1-I${p}"/>`,
   };
+  // Dos golpes que se escriben igual en el mismo punto (dos toms de piso) son una sola cabeza.
+  const sinRepetir = (e: ScoreEvent): ScoreEvent => {
+    const vistas = new Set<string>();
+    return {
+      ...e,
+      pitches: e.pitches.filter((p) => {
+        const clave = escritura.altura!(p) + cabezaDe(p);
+        return !vistas.has(clave) && vistas.add(clave);
+      }),
+    };
+  };
+  const usadas = [
+    ...new Set(score.measures.flatMap((m) => m.staves[0].flatMap((e) => e.pitches))),
+  ].sort((a, b) => a - b);
+  // Con el número de cada pieza (MusicXML cuenta desde 1), otro programa toca la batería bien.
+  const sonidos =
+    usadas
+      .map(
+        (p) =>
+          `<score-instrument id="P1-I${p}"><instrument-name>${piezaDeNota(p)?.nombre ?? `Golpe ${p}`}</instrument-name></score-instrument>`,
+      )
+      .join('') +
+    usadas
+      .map(
+        (p) =>
+          `<midi-instrument id="P1-I${p}"><midi-channel>10</midi-channel><midi-unpitched>${p + 1}</midi-unpitched></midi-instrument>`,
+      )
+      .join('');
   const compases = score.measures.map((m, mi) => {
     const attributes =
       mi === 0
@@ -234,9 +346,9 @@ function bateriaXml(score: Score): string {
           '<clef><sign>percussion</sign></clef></attributes>' +
           metronomo(score)
         : '';
-    return `<measure number="${m.number}">${attributes}${m.staves[0].map((e) => noteXml(e, 1, 0, escritura)).join('')}</measure>`;
+    return `<measure number="${m.number}">${attributes}${m.staves[0].map((e) => noteXml(sinRepetir(e), 1, 0, escritura)).join('')}</measure>`;
   });
-  return documento(score, 'Batería', compases);
+  return documento(score, 'Batería', compases, sonidos);
 }
 
 /**
@@ -273,9 +385,7 @@ function pianoXml(score: Score): string {
           `<time><beats>${score.time[0]}</beats><beat-type>${score.time[1]}</beat-type></time>` +
           '<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef>' +
           '<clef number="2"><sign>F</sign><line>4</line></clef></attributes>' +
-          '<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>' +
-          `<per-minute>${Math.round(score.bpm)}</per-minute></metronome></direction-type>` +
-          `<staff>1</staff><sound tempo="${Math.round(score.bpm)}"/></direction>`
+          metronomo(score)
         : '';
     const right = m.staves[0].map((e) => noteXml(e, 1, score.fifths)).join('');
     // Mano izquierda con las marcas de pedal intercaladas en su posición.
@@ -306,7 +416,7 @@ function pianoXml(score: Score): string {
       `<backup><duration>${measureLength}</duration></backup>${left}</measure>`
     );
   });
-  return documento(score, 'Piano', measures);
+  return documento(score, 'Piano', measures, sonido('Piano', 1));
 }
 
 /**
@@ -327,9 +437,11 @@ export function quantizedTake(score: Score, instrument: Instrument = 'piano'): T
           const end = (base + e.start + e.duration) * secondsPerDiv;
           if (e.tieStop) {
             // Continúa una nota ligada: se alarga la anterior de esa tecla.
-            const prev = [...notes].reverse().find((n) => n.pitch === pitch);
-            if (prev) {
-              prev.end = end;
+            const previas = notes.filter(
+              (n) => n.pitch === pitch && Math.abs(n.end - start) < 1e-6,
+            );
+            if (previas.length > 0) {
+              for (const n of previas) n.end = end;
               continue;
             }
           }
@@ -338,7 +450,12 @@ export function quantizedTake(score: Score, instrument: Instrument = 'piano'): T
             n.hand = staff === 0 ? 'R' : 'L';
             n.handSource = 'auto';
           }
-          notes.push(n);
+          if (e.tecnicas?.[pitch])
+            n.tecnica = e.tecnicas[pitch] as NonNullable<NoteEvent['tecnica']>;
+          // La cuerda y el traste de la pieza (un unísono son dos notas).
+          const ps = e.posiciones?.[pitch];
+          if (ps?.length) for (const pos of ps) notes.push({ ...createNoteEvent(n), ...pos });
+          else notes.push(n);
         }
       }
     });
