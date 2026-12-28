@@ -1,4 +1,5 @@
 import { beatGrid } from '@impromptu/core';
+import { inicioDeAcorde } from './acorde';
 import type { NoteEvent, Take } from '@impromptu/core';
 
 /** Pulsos de una toma: el tiempo (s) de cada negra, y el tempo medio. */
@@ -138,16 +139,19 @@ export function gridFit(notes: readonly NoteEvent[], times: readonly number[]): 
   return hits / notes.length;
 }
 
-/** Fracción de ataques a menos de 30 ms de una corchea (distingue una cuadrícula corrida). */
-function straightFit(notes: readonly NoteEvent[], times: readonly number[]): number {
+/**
+ * Fracción de ataques a menos de 30 ms de una subdivisión del pulso (`sub` 2: corcheas; 3:
+ * tresillos). Distingue una cuadrícula corrida.
+ */
+function subFit(notes: readonly NoteEvent[], times: readonly number[], sub: number): number {
   if (notes.length === 0 || times.length < 2) return 0;
   let hits = 0;
   let j = 0;
   for (const n of [...notes].sort((a, b) => a.start - b.start)) {
     while (j + 2 < times.length && times[j + 1]! <= n.start) j++;
     const len = times[j + 1]! - times[j]!;
-    const x = ((n.start - times[j]!) / len) * 2;
-    if (Math.abs(x - Math.round(x)) * (len / 2) <= 0.03) hits++;
+    const x = ((n.start - times[j]!) / len) * sub;
+    if (Math.abs(x - Math.round(x)) * (len / sub) <= 0.03) hits++;
   }
   return hits / notes.length;
 }
@@ -155,26 +159,41 @@ function straightFit(notes: readonly NoteEvent[], times: readonly number[]): num
 /**
  * La cuadrícula de un MIDI puede venir corrida respecto a lo tocado (por ejemplo, el MIDI de
  * Still learning cae 1/4 de pulso después de la cuadrícula de su archivo). Se busca el
- * corrimiento (en 1/24 de pulso) que mejor alinea los ataques y se aplica si mejora claramente.
+ * corrimiento (en 1/24 de pulso, hacia el lado más cercano) que mejor alinea los ataques y se
+ * aplica si mejora claramente. El primer pulso sigue siendo el primero de su compás: si quedan
+ * notas antes, se añaden compases enteros (`compas`, en negras), nunca un pulso suelto (BUG-017).
  */
-export function alignPhase(notes: readonly NoteEvent[], times: readonly number[]): number[] {
+export function alignPhase(
+  notes: readonly NoteEvent[],
+  times: readonly number[],
+  compas = 4,
+): number[] {
   if (times.length < 2) return [...times];
   const len = times[1]! - times[0]!;
+  const base = subFit(notes, times, 2);
   let best = 0;
-  let bestFit = straightFit(notes, times);
-  const base = bestFit;
-  for (let k = 1; k < 24; k++) {
-    const shift = (k / 24) * len;
-    const shifted = [times[0]! + shift - len, ...times.map((t) => t + shift)];
-    const fit = straightFit(notes, shifted);
-    if (fit > bestFit) {
-      bestFit = fit;
-      best = k;
+  let bestFit = base;
+  for (let k = 1; k <= 12; k++)
+    for (const s of k < 12 ? [k, -k] : [k]) {
+      const shift = (s / 24) * len;
+      const fit = subFit(
+        notes,
+        times.map((t) => t + shift),
+        2,
+      );
+      if (fit > bestFit) {
+        bestFit = fit;
+        best = s;
+      }
     }
-  }
-  if (best === 0 || bestFit < base + 0.1) return [...times];
-  const shift = (best / 24) * len;
-  return [times[0]! + shift - len, ...times.map((t) => t + shift)];
+  // El swing cae en tresillos sin mover nada: no es una cuadrícula corrida.
+  if (best === 0 || bestFit < base + 0.1 || subFit(notes, times, 3) >= bestFit) return [...times];
+  const movidos = times.map((t) => t + (best / 24) * len);
+  const primera = Math.min(...notes.map((n) => n.start));
+  if (primera >= movidos[0]! - len / 8) return movidos;
+  // 12 negras son compases enteros en 2/4, 3/4, 4/4, 6/8 y 12/8; los vacíos no se escriben.
+  const antes = 12 % compas === 0 ? 12 : compas * 2;
+  return [...Array.from({ length: antes }, (_, i) => movidos[0]! - (antes - i) * len), ...movidos];
 }
 
 /**
@@ -199,18 +218,23 @@ export function beatsOf(take: Take, manual?: { bpm: number; first: number }): Be
     source: 'estimated',
   };
   if (take.tempoMap.length > 0) {
+    // Un rasgueo abierto cuenta como un solo ataque: si no, parecería tocado fuera del metrónomo.
+    const orden = [...notes].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+    const inicios = inicioDeAcorde(orden);
+    const ataques = orden.map((n, i) => ({ ...n, start: inicios[i]! }));
     const grid = beatGrid(take.tempoMap, [4, 4], duration + 2);
     const fromFile: Beats = {
       times: alignPhase(
-        notes,
+        ataques,
         grid.map((b) => b.time),
+        (take.timeSignature?.[0] ?? 4) * (4 / (take.timeSignature?.[1] ?? 4)),
       ),
       bpm: take.tempoMap[0]!.bpm,
       source: 'tempo-map',
     };
     // Si las notas caen en la cuadrícula del archivo (tocado con metrónomo), manda el archivo.
-    const fileFit = gridFit(notes, fromFile.times);
-    if (fileFit >= 0.8 || fileFit >= gridFit(notes, estimated.times)) return fromFile;
+    const fileFit = gridFit(ataques, fromFile.times);
+    if (fileFit >= 0.8 || fileFit >= gridFit(ataques, estimated.times)) return fromFile;
   }
   return estimated;
 }

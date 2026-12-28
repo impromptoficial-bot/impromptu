@@ -31,6 +31,8 @@ interface Escritura {
   altura?: (p: number) => string;
   /** <notehead> (por ejemplo, cruz en los platillos). */
   cabeza?: (p: number) => string;
+  /** Hacia dónde van las plicas; sin esto, lo decide el programa que la dibuja. */
+  plica?: 'up' | 'down';
   /** <instrument> de la nota (cada pieza de la batería es un instrumento de la parte). */
   instrumento?: (p: number) => string;
   /** Contenido de <technical> (cuerda y traste en la tablatura). `i`: cuál del acorde es. */
@@ -55,7 +57,65 @@ function tecnicaXml(t: string | undefined): string {
   }
 }
 
-function noteXml(e: ScoreEvent, staff: 1 | 2, fifths: number, escritura: Escritura = {}): string {
+/** Cuántas barras lleva cada figura. */
+const NIVELES: Partial<Record<ScoreEvent['type'], number>> = { eighth: 1, '16th': 2 };
+
+/**
+ * Las barras que unen corcheas y semicorcheas del mismo pulso (`pulso`, en divisiones: 12, o 18
+ * en 6/8). Devuelve el <beam> de cada figura; vacío si va suelta, con su corchete.
+ */
+export function barrasDe(eventos: readonly ScoreEvent[], pulso: number): string[] {
+  const nivel = (e: ScoreEvent) => (e.pitches.length > 0 ? (NIVELES[e.type] ?? 0) : 0);
+  const out = eventos.map(() => '');
+  let i = 0;
+  while (i < eventos.length) {
+    const parte = Math.floor(eventos[i]!.start / pulso);
+    let fin = i;
+    while (
+      fin < eventos.length &&
+      nivel(eventos[fin]!) > 0 &&
+      Math.floor(eventos[fin]!.start / pulso) === parte
+    )
+      fin++;
+    if (fin - i >= 2)
+      for (let k = i; k < fin; k++)
+        for (let n = 1; n <= nivel(eventos[k]!); n++) {
+          const antes = k > i && nivel(eventos[k - 1]!) >= n;
+          const luego = k < fin - 1 && nivel(eventos[k + 1]!) >= n;
+          const tipo = antes
+            ? luego
+              ? 'continue'
+              : 'end'
+            : luego
+              ? 'begin'
+              : k > i
+                ? 'backward hook'
+                : 'forward hook';
+          out[k] += `<beam number="${n}">${tipo}</beam>`;
+        }
+    i = Math.max(fin, i + 1);
+  }
+  return out;
+}
+
+/** Las notas de un pentagrama en un compás, con sus barras. */
+function pentagramaXml(
+  eventos: readonly ScoreEvent[],
+  staff: 1 | 2,
+  score: Score,
+  escritura: Escritura = {},
+): string[] {
+  const barras = barrasDe(eventos, esCompuesto(score.time) ? 18 : 12);
+  return eventos.map((e, i) => noteXml(e, staff, score.fifths, escritura, barras[i]));
+}
+
+function noteXml(
+  e: ScoreEvent,
+  staff: 1 | 2,
+  fifths: number,
+  escritura: Escritura = {},
+  barra = '',
+): string {
   const voice = staff === 1 ? 1 : 5;
   const common = (
     chord: boolean,
@@ -81,8 +141,9 @@ function noteXml(e: ScoreEvent, staff: 1 | 2, fifths: number, escritura: Escritu
       (e.triplet
         ? '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>'
         : '') +
+      (escritura.plica ? `<stem>${escritura.plica}</stem>` : '') +
       cabeza +
-      `<staff>${staff}</staff>${notations}</note>`
+      `<staff>${staff}</staff>${chord ? '' : barra}${notations}</note>`
     );
   };
   if (e.pitches.length === 0) {
@@ -258,7 +319,7 @@ function guitarraXml(
               `<staff-details number="2"><staff-lines>${lineas}</staff-lines>${afinacionXml}</staff-details></attributes>`) +
           metronomo(score)
         : '';
-    const notas = m.staves[0].map((e) => noteXml(e, 1, score.fifths)).join('');
+    const notas = pentagramaXml(m.staves[0], 1, score).join('');
     const tab = m.staves[0]
       .map((e, ei) => {
         const id = (k: number) => `${mi}-${ei}-${k}`;
@@ -309,6 +370,8 @@ function bateriaXml(score: Score): string {
       return cabeza ? `<notehead>${cabeza}</notehead>` : '';
     },
     instrumento: (p) => `<instrument id="P1-I${p}"/>`,
+    // Batería en una sola voz: todas las plicas hacia arriba, como se lee siempre.
+    plica: 'up',
   };
   // Dos golpes que se escriben igual en el mismo punto (dos toms de piso) son una sola cabeza.
   const sinRepetir = (e: ScoreEvent): ScoreEvent => {
@@ -346,7 +409,7 @@ function bateriaXml(score: Score): string {
           '<clef><sign>percussion</sign></clef></attributes>' +
           metronomo(score)
         : '';
-    return `<measure number="${m.number}">${attributes}${m.staves[0].map((e) => noteXml(sinRepetir(e), 1, 0, escritura)).join('')}</measure>`;
+    return `<measure number="${m.number}">${attributes}${pentagramaXml(m.staves[0].map(sinRepetir), 1, score, escritura).join('')}</measure>`;
   });
   return documento(score, 'Batería', compases, sonidos);
 }
@@ -387,12 +450,13 @@ function pianoXml(score: Score): string {
           '<clef number="2"><sign>F</sign><line>4</line></clef></attributes>' +
           metronomo(score)
         : '';
-    const right = m.staves[0].map((e) => noteXml(e, 1, score.fifths)).join('');
+    const right = pentagramaXml(m.staves[0], 1, score).join('');
+    const izquierda = pentagramaXml(m.staves[1], 2, score);
     // Mano izquierda con las marcas de pedal intercaladas en su posición.
     let left = '';
     let pos = 0;
     const pedals = [...m.pedals];
-    for (const e of m.staves[1]) {
+    for (const [i, e] of m.staves[1].entries()) {
       while (pedals.length > 0 && pedals[0]!.position < e.start + e.duration) {
         const p = pedals.shift()!;
         const offset = p.position - pos;
@@ -402,7 +466,7 @@ function pianoXml(score: Score): string {
           (offset !== 0 ? `<offset>${offset}</offset>` : '') +
           '<staff>2</staff></direction>';
       }
-      left += noteXml(e, 2, score.fifths);
+      left += izquierda[i];
       pos = e.start + e.duration;
     }
     for (const p of pedals) {

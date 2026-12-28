@@ -20,6 +20,8 @@ Una entrada por sesión, la más reciente arriba.
 - **Golpes de batería (web, PC y celular):** cada golpe tiene la silueta de su pieza (tambor, platillo, hi-hat abierto o cerrado, bombo, pedal) con cuerpo mate, y solo se enciende al llegar. En 3D, lo mismo con fichas.
 - **Guía dentro de la app:** en web y PC, 12 pasos que señalan el botón real y dejan usarlo; se abre desde la bienvenida o la brújula y puede cargar una pieza de ejemplo. En el celular se abre sola la primera vez, en el inicio y en la pieza, se puede saltar y se repite desde Ajustes.
 - **Partituras (BUG-016):** la tablatura dice lo mismo que las notas que caen; unísonos en las dos cuerdas; 6/8, 9/8 y 12/8 bien agrupados; hammer, pull y slide con principio y fin; batería con cabezas distintas por golpe y su sonido al reproducir el MusicXML. El celular respeta el compás, el tempo y la afinación de la pieza.
+- **Partituras, mirando la hoja dibujada (BUG-017):** corcheas y semicorcheas unidas con su barra (también en el MusicXML), plicas de batería hacia arriba, y swing y rasgueos en su sitio. En la pantalla: los botones del panel ya no se aplastan, desapareció el cuadrito oscuro que flotaba sobre la hoja y la línea ámbar cubre todo el pentagrama.
+- **Guía:** Esc no la cerraba al abrirla desde la brújula (el foco no entraba a la tarjeta). Corregido.
 - Medido en 24 piezas: ninguna tablatura distinta del mástil (antes 80, 22, 12 y 4 en cuatro de ellas), ningún compás con duración equivocada.
 - Límites conocidos: una sola voz por pentagrama (una nota larga bajo una melodía se corta), la batería también en una voz, y el MIDI cuantizado sale con un solo tempo.
 

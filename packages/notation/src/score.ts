@@ -1,3 +1,4 @@
+import { inicioDeAcorde } from './acorde';
 import { isPedalDown } from '@impromptu/core';
 import type { Instrument, NoteEvent, PedalEvent, Take } from '@impromptu/core';
 import { estimateKey } from './key';
@@ -217,11 +218,13 @@ function staffSpans(
   sustain: readonly [number, number][],
   legatoGap: number,
   conTresillos: boolean,
+  /** Batería: un golpe no dura, así que se escribe hasta completar su pulso. */
+  pulsoDeGolpe = 0,
 ): Span[] {
   if (notes.length === 0) return [];
   const sorted = [...notes].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
   const onsets = quantizeOnsets(
-    sorted.map((n) => toBeatPosition(times, n.start)),
+    inicioDeAcorde(sorted).map((t) => toBeatPosition(times, t)),
     conTresillos,
   );
   const ends = sorted.map((n) => Math.round((toBeatPosition(times, n.end) * DIV) / 3) * 3);
@@ -263,6 +266,7 @@ function staffSpans(
     end = Math.max(end, pedalUntil(start));
     // Un hueco corto antes de la siguiente nota es articulación, no silencio: se rellena.
     if (next !== Infinity && next - end <= legatoGap) end = next;
+    if (pulsoDeGolpe) end = Math.max(end, (Math.floor(start / pulsoDeGolpe) + 1) * pulsoDeGolpe);
     end = Math.min(end, next);
     if (!Number.isFinite(end)) end = start + DIV;
     return {
@@ -387,7 +391,14 @@ export function buildScore(take: Take, options: ScoreOptions): Score {
   const right = piano ? notes.filter((n) => (n.hand ? n.hand === 'R' : n.pitch >= 60)) : notes;
   const left = piano ? notes.filter((n) => (n.hand ? n.hand === 'L' : n.pitch < 60)) : [];
   const spans: [Span[], Span[]] = [
-    staffSpans(right, times, sustain, legatoGap, !compuesto),
+    staffSpans(
+      right,
+      times,
+      sustain,
+      legatoGap,
+      !compuesto,
+      instrument === 'drums' ? (compuesto ? 18 : DIV) : 0,
+    ),
     staffSpans(left, times, sustain, legatoGap, !compuesto),
   ];
   const lastEnd = Math.max(0, ...spans.flat().map((s) => s.end));

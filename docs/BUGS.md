@@ -85,6 +85,11 @@
 - Causa: la hoja le pasaba la afinación de la guitarra también al bajo; la nota más grave del bajo no cabe en una guitarra.
 - Arreglo y prueba: el bajo usa su afinación (4 cuerdas); prueba `bajo: tablatura de 4 cuerdas…` en `packages/notation/src/instrumentos.test.ts`. Verificado con captura (`test-results/capturas/tab-bajo.png`).
 
+### BUG-017 · Un MIDI con swing o con rasgueo salía corrido un tiempo en la partitura
+- **Qué pasaba:** "Oh! Susanna" y el jazz empezaban con un silencio de negra que no existe, y el swing se escribía en corcheas rectas. Al ajustar la cuadrícula del archivo se añadía un pulso suelto al comienzo, y el swing se tomaba por una cuadrícula corrida. Un rasgueo abierto (60 ms) se partía en dos figuras o hacía desconfiar del tempo del archivo.
+- **Arreglo:** el corrimiento va hacia el lado más cercano y, si quedan notas antes, se añaden compases enteros (`alignPhase`); el swing no mueve nada; las notas de un rasgueo se escriben juntas (`acorde.ts`).
+- **Para no repetirlo:** dos pruebas en `packages/notation/src/instrumentos.test.ts`. **Mirar siempre la hoja dibujada**: las mediciones de compases y figuras daban bien y no lo mostraban.
+
 ### BUG-016 · Partituras: la tablatura no coincidía con las notas que caen, y los 6/8 salían llenos de ligaduras
 - **Qué pasaba:** al hacer la hoja se volvían a calcular cuerda y traste, así que podía decir otra cosa que el mástil (en la pieza de tapping, 80 de 210 notas). Los unísonos perdían una de las dos cuerdas. En 6/8 el pulso se tomaba como negra y se partían figuras sin necesidad (el bajo de "La casa del sol naciente": 41 ligaduras de más). El celular escribía todo en 4/4 a 120 al importar un MIDI.
 - **Arreglo:** la hoja usa la posición de la pieza (`ScoreEvent.posiciones`), los compases compuestos van por negra con puntillo (`esCompuesto`) y el celular guarda el compás y el tempo del MIDI.

@@ -71,7 +71,8 @@ export function leerRecorrido(cursor: CursorOsmd): {
     const el = cursor.cursorElement;
     const x = parseFloat(el.style.left) || 0;
     const y = parseFloat(el.style.top) || 0;
-    const alto = parseFloat(el.style.height) || el.offsetHeight || 0;
+    // El cursor de OSMD empieza 15 px arriba del primer pentagrama y se queda corto abajo lo mismo.
+    const alto = (parseFloat(el.style.height) || el.offsetHeight || 0) + 30;
     const ancho = el.offsetWidth || 10;
     if (!Number.isNaN(ultimoY) && Math.abs(y - ultimoY) > 4) renglon++;
     ultimoY = y;

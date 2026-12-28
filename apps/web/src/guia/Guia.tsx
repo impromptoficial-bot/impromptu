@@ -73,14 +73,17 @@ export function Guia({ onClose }: { onClose: () => void }) {
     else if (d === 1) onClose();
   };
 
-  // El foco entra a la guía al empezar y vuelve a donde estaba al cerrarla.
+  // El foco entra a la guía al empezar y vuelve a donde estaba al cerrarla. Espera a que la
+  // tarjeta tenga lugar: mientras está oculta no puede recibir el foco.
+  const visible = lugar !== null;
   useEffect(() => {
+    if (!visible) return;
     const antes = document.activeElement as HTMLElement | null;
     siguiente.current?.focus();
     return () => {
       if (antes?.isConnected) antes.focus();
     };
-  }, []);
+  }, [visible]);
 
   // Sigue a su parte de la pantalla aunque se mueva (al abrir una pieza cambian los paneles).
   useLayoutEffect(() => {

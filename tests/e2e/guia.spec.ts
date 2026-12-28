@@ -54,7 +54,7 @@ test('la guía se ofrece la primera vez, recorre todo y no vuelve a salir', asyn
   await expect(oferta).toHaveCount(0);
   // Se puede repetir desde la brújula, y Esc la cierra.
   await page.getByRole('button', { name: 'Ver la guía' }).click();
-  await expect(guia).toBeVisible();
+  await expect(guia.getByRole('button', { name: 'Siguiente' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(guia).toHaveCount(0);
 });

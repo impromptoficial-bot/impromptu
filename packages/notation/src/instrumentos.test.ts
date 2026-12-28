@@ -2,7 +2,8 @@ import { createNoteEvent, createTake, createTrack } from '@impromptu/core';
 import type { Instrument } from '@impromptu/core';
 import { describe, expect, it } from 'vitest';
 import { buildScore, splitFigures } from './score';
-import { quantizedTake, toMusicXml } from './musicxml';
+import type { ScoreEvent } from './score';
+import { barrasDe, quantizedTake, toMusicXml } from './musicxml';
 import { beatsOf } from './tempo';
 
 function toma(instrument: Instrument, pitches: number[]) {
@@ -176,5 +177,78 @@ describe('lo que se escribe es lo que cae', () => {
       instrument: 'guitar',
     });
     expect(xml).toContain('<beat-unit-dot/><per-minute>80</per-minute>');
+  });
+});
+
+describe('lectura de la hoja', () => {
+  const nota = (pitch: number, start: number, end = start + 0.1) =>
+    createNoteEvent({ pitch, start, end, velocity: 90, origin: 'midi-file' });
+  const conNotas = (instrument: Instrument, notes: ReturnType<typeof nota>[], bpm: number) =>
+    createTake({
+      title: 'Prueba',
+      tracks: [createTrack({ instrument, notes })],
+      tempoMap: [{ time: 0, bpm }],
+    });
+
+  it('une las corcheas del mismo pulso con una barra, y no las de pulsos distintos', () => {
+    const figura = (start: number, type: 'eighth' | '16th' | 'quarter', dots = 0) =>
+      ({ start, type, dots, pitches: [60] }) as unknown as ScoreEvent;
+    expect(barrasDe([figura(0, 'eighth'), figura(6, 'eighth'), figura(12, 'quarter')], 12)).toEqual(
+      ['<beam number="1">begin</beam>', '<beam number="1">end</beam>', ''],
+    );
+    // Corchea sola después de una negra con puntillo: queda con su corchete.
+    expect(barrasDe([figura(0, 'quarter', 1), figura(18, 'eighth')], 12)).toEqual(['', '']);
+    // Corchea con puntillo y semicorchea: la segunda barra es un pedacito hacia atrás.
+    expect(barrasDe([figura(0, 'eighth', 1), figura(9, '16th')], 12)[1]).toBe(
+      '<beam number="1">end</beam><beam number="2">backward hook</beam>',
+    );
+    // En 6/8 van de a tres.
+    expect(
+      barrasDe(
+        [0, 6, 12, 18, 24, 30].map((s) => figura(s, 'eighth')),
+        18,
+      ).map((b) => b.replace(/<[^>]+>/g, '')),
+    ).toEqual(['begin', 'continue', 'end', 'begin', 'continue', 'end']);
+  });
+
+  it('batería: todas las plicas van hacia arriba', () => {
+    const t = toma('drums', [36, 42, 38, 42]);
+    const xml = toMusicXml(buildScore(t, { beats: beatsOf(t), instrument: 'drums' }), {
+      instrument: 'drums',
+    });
+    expect(xml.match(/<stem>up<\/stem>/g)).toHaveLength(4);
+    // El último golpe completa su pulso: negra, no semicorchea con silencios.
+    const solo = conNotas('drums', [nota(36, 0, 0.05)], 120);
+    const s = buildScore(solo, { beats: beatsOf(solo), instrument: 'drums' });
+    expect(s.measures[0]!.staves[0][0]!.type).toBe('quarter');
+  });
+
+  it('un MIDI con swing empieza en su primer tiempo y se escribe en tresillos (BUG-017)', () => {
+    const negra = 60 / 168;
+    const notes = Array.from({ length: 16 }, (_, c) =>
+      [0, 1, 5 / 3, 2, 3, 11 / 3].map((x) => c * 4 + x),
+    )
+      .flat()
+      .map((x) => nota(51, x * negra));
+    const t = conNotas('drums', notes, 168);
+    const s = buildScore(t, { beats: beatsOf(t), instrument: 'drums' });
+    expect(s.measures[0]!.staves[0].map((e) => e.start)).toEqual([0, 12, 20, 24, 36, 44]);
+    expect(s.measures[0]!.staves[0][2]!.triplet).toBe(true);
+  });
+
+  it('un rasgueo desgranado no corre la pieza un tiempo (BUG-017)', () => {
+    const negra = 60 / 168;
+    // Cada acorde se abre en 60 ms: las notas caen un poco después del pulso.
+    const notes = Array.from({ length: 24 }, (_, i) =>
+      [67, 60, 64, 72].map((p, k) => nota(p, i * negra + k * 0.02, (i + 0.9) * negra)),
+    ).flat();
+    const t = conNotas('ukulele', notes, 168);
+    const s = buildScore(t, { beats: beatsOf(t), instrument: 'ukulele' });
+    expect(s.measures[0]!.staves[0].map((e) => [e.start, e.pitches.length])).toEqual([
+      [0, 4],
+      [12, 4],
+      [24, 4],
+      [36, 4],
+    ]);
   });
 });

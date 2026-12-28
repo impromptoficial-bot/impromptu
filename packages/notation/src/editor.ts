@@ -378,6 +378,7 @@ export function estilosEditor(): void {
   width: max-content; max-width: calc(100% - 24px); margin: 0 auto; padding: 8px; border: 1px solid #3D3D39; border-radius: 6px;
   background: rgba(35,35,33,0.97); box-shadow: 0 12px 30px rgba(0,0,0,0.45); color: #E8E4DC;
   font: 500 13px/1 Archivo, system-ui, sans-serif; animation: impromptu-barra 180ms cubic-bezier(0.2,0.8,0.2,1); }
+.impromptu-barra[hidden] { display: none; }
 @keyframes impromptu-barra { from { opacity: 0; transform: translateY(8px); } }
 .impromptu-barra button { min-width: 40px; min-height: 40px; padding: 0 10px; border: 1px solid #3D3D39; border-radius: 4px;
   background: #2E2E2B; color: #E8E4DC; font: inherit; cursor: pointer; }

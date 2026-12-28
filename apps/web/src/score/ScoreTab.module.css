@@ -15,6 +15,11 @@
   min-height: 0;
 }
 
+/* Con la ventana baja el panel se desplaza; los botones no se aplastan. */
+.panel > * {
+  flex-shrink: 0;
+}
+
 .panel h2 {
   margin: var(--e-2) 0 0;
 }
