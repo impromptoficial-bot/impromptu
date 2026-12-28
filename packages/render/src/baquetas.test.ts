@@ -22,6 +22,15 @@ describe('baquetas de la batería (pedido 40)', () => {
     expect(redoble.map((n) => b.get(n.id))).toEqual(['R', 'L', 'R', 'L']);
   });
 
+  it('el doble bombo alterna los pies; un "pum-pum" suelto sigue siendo del derecho', () => {
+    const rapido = [0, 0.1, 0.2, 0.3, 1].map((t) => golpe(36, t));
+    const b = baquetas(rapido);
+    expect(rapido.map((n) => b.get(n.id))).toEqual(['RF', 'LF', 'RF', 'LF', 'RF']);
+    const funk = [0, 0.15, 1, 1.15].map((t) => golpe(36, t));
+    const f = baquetas(funk);
+    expect(funk.map((n) => f.get(n.id))).toEqual(['RF', 'RF', 'RF', 'RF']);
+  });
+
   it('golpes de caja separados empiezan siempre con la derecha', () => {
     const lentos = [0, 1, 2].map((t) => golpe(38, t));
     const b = baquetas(lentos);

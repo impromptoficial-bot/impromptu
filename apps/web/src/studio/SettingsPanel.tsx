@@ -11,7 +11,7 @@ import {
   PALETAS,
   THEMES,
   esEseEstilo,
-  instrumentoDe,
+  esEstiloNuevo,
   paletaDe,
 } from '@impromptu/render';
 import { Button, Slider, Switch } from '@impromptu/ui';
@@ -215,9 +215,10 @@ export function SettingsPanel() {
   const keyboard = useStudio((s) => s.keyboard);
   const handSize = useStudio((s) => s.handSize);
   const hasTake = useStudio((s) => s.take !== null);
-  // Las opciones dependen del instrumento: el de la pieza abierta o, sin pieza, el elegido.
-  const instrumento = useStudio((s) => (s.take ? instrumentoDe(s.take) : s.instrumento));
+  // Solo sale lo que hace algo en el instrumento elegido arriba (es el de la pieza abierta).
+  const instrumento = useStudio((s) => s.instrumento);
   const piano = instrumento === 'piano';
+  const bateria = instrumento === 'drums';
   const guitarra = useStudio((s) => s.guitarra);
   const sensibilidad = useStudio((s) => s.sensibilidadBateria);
   const sonidoPiano = useResumenPiano();
@@ -483,47 +484,52 @@ export function SettingsPanel() {
             id="notas"
             titulo="Notas"
             resumen={lista(
-              nombre(NOTE_STYLES, settings.effects.noteStyle),
+              !bateria && nombre(NOTE_STYLES, settings.effects.noteStyle),
               piano && nombre(MODOS_COLOR, modoColor),
               `${settings.effects.fallSpeed.toFixed(1)}×`,
             )}
           >
-            <Opciones
-              label="Estilo de las notas"
-              options={NOTE_STYLES}
-              value={settings.effects.noteStyle}
-              onChange={(noteStyle) => {
-                const actual = useStudio.getState().settings;
-                // "Claro" va con su fondo gris (captura de Westworld); al salir de él vuelve el Ámbar.
-                const tema =
-                  noteStyle === 'claro' ? 'claro' : actual.themeId === 'claro' ? 'ambar' : null;
-                const nuevo = tema ? THEMES[tema] : undefined;
-                setSettings({
-                  effects: { ...actual.effects, noteStyle },
-                  ...(tema && nuevo ? { themeId: tema, colors: { ...nuevo.notes } } : {}),
-                });
-              }}
-            />
-            {settings.effects.noteStyle !== 'flat' && settings.effects.noteStyle !== 'claro' && (
+            {/* En la batería cada golpe lleva la silueta de su pieza: no hay estilo que elegir. */}
+            {!bateria && (
+              <Opciones
+                label="Estilo de las notas"
+                options={NOTE_STYLES}
+                value={settings.effects.noteStyle}
+                onChange={(noteStyle) => {
+                  const actual = useStudio.getState().settings;
+                  // "Claro" va con su fondo gris (captura de Westworld); al salir de él vuelve el Ámbar.
+                  const tema =
+                    noteStyle === 'claro' ? 'claro' : actual.themeId === 'claro' ? 'ambar' : null;
+                  const nuevo = tema ? THEMES[tema] : undefined;
+                  setSettings({
+                    effects: { ...actual.effects, noteStyle },
+                    ...(tema && nuevo ? { themeId: tema, colors: { ...nuevo.notes } } : {}),
+                  });
+                }}
+              />
+            )}
+            {(bateria || !['flat', 'claro'].includes(settings.effects.noteStyle)) && (
               <Slider
-                label="Brillo de las notas"
+                label={bateria ? 'Brillo de los golpes' : 'Brillo de las notas'}
                 max={200}
                 value={settings.effects.noteGlow}
                 onChange={(noteGlow) => setEffect({ noteGlow })}
                 format={(v) => `${v} %`}
               />
             )}
-            {/* Pedidos 41 y 42: el acabado de las notas, partículas y teclado, por partes. */}
-            {/* En la batería los golpes son barras propias: el redondeo y el brillo interno no aplican. */}
-            {instrumento !== 'drums' && (
-              <>
-                <Slider
-                  label="Redondeo de las notas"
-                  max={100}
-                  value={settings.estilo?.redondeo ?? 30}
-                  onChange={(redondeo) => setEstilo({ redondeo })}
-                  format={(v) => `${v} %`}
-                />
+            {/* Pedidos 41 y 42: el acabado de las notas. Solo en los estilos que lo dibujan. */}
+            {!bateria && !esEstiloNuevo(settings.effects.noteStyle) && (
+              <Slider
+                label="Redondeo de las notas"
+                max={100}
+                value={settings.estilo?.redondeo ?? 30}
+                onChange={(redondeo) => setEstilo({ redondeo })}
+                format={(v) => `${v} %`}
+              />
+            )}
+            {!bateria &&
+              !esEstiloNuevo(settings.effects.noteStyle) &&
+              settings.effects.noteStyle !== 'satin' && (
                 <Slider
                   label="Brillo dentro de la nota"
                   max={100}
@@ -531,8 +537,7 @@ export function SettingsPanel() {
                   onChange={(brilloInterno) => setEstilo({ brilloInterno })}
                   format={(v) => `${v} %`}
                 />
-              </>
-            )}
+              )}
             {piano && (
               <>
                 {/* Colores listos para elegir: cambian las dos manos juntas. */}

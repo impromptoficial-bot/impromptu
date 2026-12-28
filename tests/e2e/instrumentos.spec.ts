@@ -44,6 +44,40 @@ test('el menú solo muestra lo que sirve en 3D y recuerda lo abierto', async ({ 
   await expect(page.getByRole('radiogroup', { name: 'Estilo de las notas' })).toBeVisible();
 });
 
+test('cada instrumento muestra solo lo suyo, también con una pieza abierta (BUG-015)', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'celular', 'Las opciones están en el estudio de escritorio');
+  const elegir = async (de: RegExp, a: RegExp) => {
+    await page.getByRole('button', { name: de }).click();
+    await page
+      .getByRole('radiogroup', { name: 'Elegir instrumento' })
+      .getByRole('radio', { name: a })
+      .click();
+  };
+  const manos = page.getByRole('button', { name: /^Manos y dedos/ });
+  await page.goto('/estudio?instrumento=guitarra');
+  // Abrir una pieza de piano pasa el selector a Piano, no lo deja en Guitarra.
+  await page
+    .locator('input[accept=".mid,.midi,audio/midi"]')
+    .setInputFiles('fixtures/jacobo/consuelo.mid');
+  await expect(page.getByRole('button', { name: /^Instrumento: Piano/ })).toBeVisible();
+  await expect(manos).toBeVisible();
+
+  // En la batería no queda nada del piano ni el estilo de las notas, que ahí no dibuja nada.
+  await elegir(/^Instrumento: Piano/, /Batería/);
+  await expect(manos).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Carriles' }).click();
+  await page.getByRole('button', { name: /^Notas/ }).click();
+  await expect(page.getByRole('slider', { name: 'Brillo de los golpes' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Estilo de las notas' })).toHaveCount(0);
+
+  // Al volver al piano sigue ahí lo que estaba abierto.
+  await elegir(/^Instrumento: Batería/, /Piano/);
+  await expect(manos).toBeVisible();
+  await expect(page.getByText(/consuelo/i).first()).toBeVisible();
+});
+
 test('la pantalla principal abre el estudio con guitarra', async ({ page }) => {
   await page.goto('/app');
   // Pedido 67: dentro de la app el estudio se abre en la misma pestaña (máximo dos pestañas).

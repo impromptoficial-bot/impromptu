@@ -328,6 +328,11 @@
   border-bottom: 1px solid var(--linea);
 }
 
+.botonesAbrir {
+  display: grid;
+  gap: var(--e-3);
+}
+
 .bloque > h2 {
   margin: var(--e-2) 0 0;
 }

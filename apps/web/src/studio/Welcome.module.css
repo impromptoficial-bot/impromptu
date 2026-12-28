@@ -74,8 +74,13 @@
   background: var(--panel-alto);
 }
 
+.salidas {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--e-2);
+}
+
 .cerrar {
-  justify-self: end;
   min-height: 44px;
   padding: 0 var(--e-3);
   border: 1px solid var(--linea);

@@ -1,5 +1,6 @@
 import { Button, Chips, DeviceIndicator, IconButton, Lcd, Logo, Tabs } from '@impromptu/ui';
 import {
+  Compass,
   Download,
   FileMusic,
   Film,
@@ -21,7 +22,6 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { CSSProperties, DragEvent } from 'react';
 import { beatAt, beatGrid, esDeCuerdas, tempoAt } from '@impromptu/core';
 import type { Instrument } from '@impromptu/core';
-import { instrumentoDe } from '@impromptu/render';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { VisualizerView } from '../studio/VisualizerView';
 import {
@@ -49,6 +49,7 @@ import {
 import { saveMidi } from '../studio/saveMidi';
 import { abrirPantalla, isDesktop, onMenuAction, requestConvertAudio } from '../desktop';
 import { Welcome } from '../studio/Welcome';
+import { Guia, OfertaGuia, guiaVista, marcarGuiaVista } from '../guia/Guia';
 import { practice } from '../studio/practice';
 import { TutorialPanel } from '../studio/TutorialPanel';
 
@@ -105,8 +106,7 @@ const tabsPara = (instrumento: Instrument) =>
 
 export function Estudio() {
   const take = useStudio((s) => s.take);
-  // Instrumento de la hoja: el de la pieza abierta o, sin pieza, el elegido.
-  const instrumentoHoja = useStudio((s) => (s.take ? instrumentoDe(s.take) : s.instrumento));
+  const instrumentoHoja = useStudio((s) => s.instrumento);
   const en3d = useStudio(
     ({ settings: { show }, instrumento }) =>
       (instrumento === 'drums' && show.drumView === '3d') ||
@@ -165,8 +165,26 @@ export function Estudio() {
   const [soloVisual, setSoloVisual] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [params] = useSearchParams();
+  // Guía sobre la pantalla: se ofrece la primera vez; `?guia` (fin del recorrido) la abre.
+  const [guia, setGuia] = useState(() => params.has('guia'));
+  const [ofrecerGuia, setOfrecerGuia] = useState(() => !guiaVista());
+  const verGuia = () => {
+    setTab('estudio');
+    setView('take');
+    setSoloVisual(false);
+    setOfrecerGuia(false);
+    setGuia(true);
+  };
+  const cerrarGuia = useCallback(() => {
+    marcarGuiaVista();
+    setOfrecerGuia(false);
+    setGuia(false);
+  }, []);
   // App de escritorio: bienvenida al abrir (la animación del logo la hace Inicio, antes).
-  const [welcome, setWelcome] = useState(() => isDesktop() && !useStudio.getState().take);
+  const [welcome, setWelcome] = useState(
+    () => isDesktop() && !useStudio.getState().take && !params.has('guia'),
+  );
   // Menú nativo de la app de escritorio.
   useEffect(
     () =>
@@ -198,7 +216,6 @@ export function Estudio() {
   useEffect(() => {
     meterLive.current = meter;
   }, [meter]);
-  const [params] = useSearchParams();
   // Instrumento de cada pieza de "Tus piezas" (se lee una vez al abrir el estudio).
   const [instrLocales, setInstrLocales] = useState<Record<string, Instrument>>({});
   useEffect(() => {
@@ -382,6 +399,7 @@ export function Estudio() {
             Guardar MIDI
           </Button>
           {/* Pedido 65 (como SeeMusic): solo el visualizador, sin paneles; Esc la trae de vuelta. */}
+          <IconButton label="Ver la guía" icon={<Compass />} data-guia="ayuda" onClick={verGuia} />
           <IconButton
             label="Ocultar la interfaz"
             icon={<EyeOff />}
@@ -390,6 +408,7 @@ export function Estudio() {
           <Button
             icon={<Film />}
             disabled={!take}
+            data-guia="exportar"
             className="ui-aparece-tecla"
             style={{ '--retraso': '120ms' } as CSSProperties}
             onClick={() => setExportOpen(true)}
@@ -454,8 +473,9 @@ export function Estudio() {
           hidden={tab === 'tutorial'}
         >
           <TranscribeStatus />
+          {ofrecerGuia && !guia && <OfertaGuia onVer={verGuia} onNo={cerrarGuia} />}
 
-          <section className={styles.bloque} aria-labelledby="bloque-grabar">
+          <section className={styles.bloque} aria-labelledby="bloque-grabar" data-guia="grabar">
             <h2 id="bloque-grabar" className="ui-etiqueta">
               Grabar
             </h2>
@@ -469,10 +489,12 @@ export function Estudio() {
             <h2 id="bloque-abrir" className="ui-etiqueta">
               Abrir
             </h2>
-            <Button icon={<FileMusic />} onClick={() => fileInput.current?.click()}>
-              Abrir un MIDI
-            </Button>
-            <ConvertAudioButton />
+            <div className={styles.botonesAbrir} data-guia="abrir">
+              <Button icon={<FileMusic />} onClick={() => fileInput.current?.click()}>
+                Abrir un MIDI
+              </Button>
+              <ConvertAudioButton />
+            </div>
             <input
               ref={fileInput}
               type="file"
@@ -569,7 +591,7 @@ export function Estudio() {
             value={aspect}
             onChange={(v) => setAspect(v as Aspect)}
           />
-          <div className={styles.lienzo}>
+          <div className={styles.lienzo} data-guia="lienzo">
             <VisualizerView
               onFrame={onFrame}
               showFps={params.has('fps') || take?.title.startsWith('Prueba') === true}
@@ -596,6 +618,7 @@ export function Estudio() {
         <aside
           className={`${styles.panel} ui-aparece-derecha`}
           aria-label="Ajustes del visualizador"
+          data-guia="ajustes"
         >
           <SettingsPanel />
         </aside>
@@ -614,8 +637,13 @@ export function Estudio() {
           onClose={() => setWelcome(false)}
           onOpenMidi={() => fileInput.current?.click()}
           onConvertAudio={requestConvertAudio}
+          onGuia={() => {
+            setWelcome(false);
+            verGuia();
+          }}
         />
       )}
+      {guia && <Guia onClose={cerrarGuia} />}
 
       <Timeline playheadRef={playheadRef} />
       <footer
@@ -631,6 +659,7 @@ export function Estudio() {
         <IconButton
           label={playing ? 'Pausar' : 'Reproducir'}
           icon={playing ? <Pause /> : <Play />}
+          data-guia="reproducir"
           disabled={!take}
           onClick={togglePlay}
         />
@@ -703,7 +732,7 @@ export function Estudio() {
             />
           </div>
         )}
-        <div className={styles.velocidad}>
+        <div className={styles.velocidad} data-guia="velocidad">
           <span className="ui-etiqueta">Velocidad</span>
           <Chips
             label="Velocidad de reproducción"

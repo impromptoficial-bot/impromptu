@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   autoAssign,
   hasNoHands,
+  moverDePieza,
   removeNotes,
   resizeNotes,
   setFinger,
@@ -79,5 +80,39 @@ describe('edición de tomas', () => {
     const removed = removeNotes(take, set);
     expect(notesOf(removed)).toHaveLength(notesOf(take).length - 1);
     expect(validateTake(removed)).toEqual([]);
+  });
+});
+
+describe('batería: arriba y abajo cambian de pieza', () => {
+  const golpe = (pitch: number) =>
+    createTake(
+      {
+        title: 'x',
+        tracks: [
+          createTrack(
+            {
+              instrument: 'drums',
+              notes: [
+                createNoteEvent(
+                  { pitch, start: 0, end: 0.1, velocity: 90, origin: 'midi-file' },
+                  ids,
+                ),
+              ],
+            },
+            ids,
+          ),
+        ],
+      },
+      ids,
+    );
+  const mover = (pitch: number, pasos: number) => {
+    const t = golpe(pitch);
+    return notesOf(moverDePieza(t, new Set([notesOf(t)[0]!.id]), pasos))[0]!.pitch;
+  };
+
+  it('pasa a la pieza vecina y no se sale del kit', () => {
+    expect(mover(38, 1)).toBe(47); // caja → tom medio
+    expect(mover(40, -1)).toBe(43); // la otra caja → tom de piso
+    expect(mover(49, 1)).toBe(49); // el crash es la última
   });
 });

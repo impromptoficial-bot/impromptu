@@ -5,7 +5,8 @@ import type { NoteEvent } from '@impromptu/core';
  * tocar"): R (mano derecha), L (izquierda), RF (pie derecho, el bombo) o LF (pie izquierdo,
  * el hi-hat). Reglas de baterista, para alguien
  * diestro con el hi-hat a la izquierda:
- * - bombo con el pie derecho (RF) y hi-hat de pie con el izquierdo (LF);
+ * - bombo con el pie derecho (RF) y hi-hat de pie con el izquierdo (LF); si la pieza pide doble
+ *   bombo, los golpes rápidos se alternan RF-LF;
  * - hi-hat, ride y crash: R (la mano que lleva el ritmo); dos platillos juntos, uno con cada mano;
  * - si la caja o un tom suena junto con un platillo, va con la L;
  * - caja y toms seguidos y rápidos se alternan R-L-R-L (golpes sencillos).
@@ -20,6 +21,36 @@ const PLATILLOS = new Set(PLATILLOS_EN_ORDEN);
 const JUNTOS = 0.03;
 /** Golpes de caja o toms más seguidos que esto se alternan. */
 const RAPIDO = 0.22;
+
+/** Bombos más seguidos que esto (s) ya no son de un solo pie. */
+const DOS_PIES = 0.2;
+
+/**
+ * Qué golpes de bombo hace el pie izquierdo (con doble pedal o dos bombos): los rápidos se alternan
+ * derecho, izquierdo, derecho; después de una pausa vuelve a empezar el derecho.
+ */
+export function pies(tiempos: readonly number[], dos: boolean): boolean[] {
+  let izquierdo = false;
+  return tiempos.map((t, i) => {
+    izquierdo = dos && i > 0 && t - tiempos[i - 1]! < DOS_PIES ? !izquierdo : false;
+    return izquierdo;
+  });
+}
+
+/** Tan seguidos (s) no los da un solo pie, ni siquiera de a dos. */
+const IMPOSIBLE_UN_PIE = 0.11;
+
+/** ¿La pieza pide doble bombo? Cuatro golpes rápidos en fila, o dos pegados. */
+export function pideDosPies(tiempos: readonly number[]): boolean {
+  let fila = 1;
+  for (let i = 1; i < tiempos.length; i++) {
+    const hueco = tiempos[i]! - tiempos[i - 1]!;
+    if (hueco > JUNTOS && hueco < IMPOSIBLE_UN_PIE) return true;
+    fila = hueco < DOS_PIES ? fila + 1 : 1;
+    if (fila >= 4) return true;
+  }
+  return false;
+}
 
 export function baquetas(notas: readonly NoteEvent[]): Map<string, Baqueta> {
   const salida = new Map<string, Baqueta>();
@@ -65,5 +96,10 @@ export function baquetas(notas: readonly NoteEvent[]): Map<string, Baqueta> {
     salida.set(tambores[0]!.id, mano);
     ultimaMano = { t: t0, mano };
   }
+  // Doble bombo: los rápidos van un pie y un pie (antes salían todos con el derecho).
+  const bombos = ordenadas.filter((n) => n.pitch === 35 || n.pitch === 36);
+  const tiempos = bombos.map((n) => n.start);
+  const zurdos = pies(tiempos, pideDosPies(tiempos));
+  bombos.forEach((n, i) => zurdos[i] && salida.set(n.id, 'LF'));
   return salida;
 }

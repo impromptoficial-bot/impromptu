@@ -125,7 +125,7 @@ export function SelectorInstrumento() {
   }, [abierto]);
   const actual = INSTRUMENTOS.find((i) => i.value === instrumento)!;
   return (
-    <div ref={caja} className={own.selector}>
+    <div ref={caja} className={own.selector} data-guia="instrumento">
       <button
         type="button"
         className={own.boton}

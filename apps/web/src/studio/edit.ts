@@ -1,4 +1,4 @@
-import { sortNotes, takeEnd } from '@impromptu/core';
+import { PIEZAS_BATERIA, piezaDeNota, sortNotes, takeEnd } from '@impromptu/core';
 import type { Finger, Hand, NoteEvent, Take } from '@impromptu/core';
 import { separateHands, suggestFingering } from '@impromptu/practice';
 import type { HandSize } from '@impromptu/practice';
@@ -98,6 +98,19 @@ export function transposeNotes(take: Take, ids: ReadonlySet<string>, semitones: 
     pitch: Math.min(127, Math.max(0, n.pitch + semitones)),
     origin: 'edit',
   }));
+}
+
+/** Batería: pasa los golpes a la pieza de al lado, en el orden de los carriles. */
+export function moverDePieza(take: Take, ids: ReadonlySet<string>, pasos: number): Take {
+  return mapNotes(take, ids, (n) => {
+    const pieza = piezaDeNota(n.pitch);
+    const i = pieza ? PIEZAS_BATERIA.indexOf(pieza) : -1;
+    const otra = i < 0 ? undefined : PIEZAS_BATERIA[i + pasos];
+    if (!otra) return n;
+    const golpe: NoteEvent = { ...n, pitch: otra.nota, origin: 'edit' };
+    delete golpe.drumPiece;
+    return golpe;
+  });
 }
 
 export function removeNotes(take: Take, ids: ReadonlySet<string>): Take {

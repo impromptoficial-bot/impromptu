@@ -1,5 +1,4 @@
 import type { Finger, Hand } from '@impromptu/core';
-import { instrumentoDe } from '@impromptu/render';
 import { IconButton } from '@impromptu/ui';
 import {
   ArrowDown,
@@ -14,7 +13,15 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect } from 'react';
-import { removeNotes, resizeNotes, setFinger, setHand, shiftNotes, transposeNotes } from './edit';
+import {
+  moverDePieza,
+  removeNotes,
+  resizeNotes,
+  setFinger,
+  setHand,
+  shiftNotes,
+  transposeNotes,
+} from './edit';
 import { transport, useStudio } from './store';
 import styles from './EditBar.module.css';
 
@@ -39,8 +46,11 @@ export const editActions = {
     edit((t) => resizeNotes(t, new Set(selection), d));
   },
   transpose(semitones: number) {
-    const { selection, edit } = useStudio.getState();
-    edit((t) => transposeNotes(t, new Set(selection), semitones));
+    const { selection, edit, instrumento } = useStudio.getState();
+    // En la batería no hay semitonos: arriba y abajo cambian de pieza.
+    if (instrumento === 'drums')
+      edit((t) => moverDePieza(t, new Set(selection), Math.sign(semitones)));
+    else edit((t) => transposeNotes(t, new Set(selection), semitones));
   },
   remove() {
     const { selection, edit, select } = useStudio.getState();
@@ -55,7 +65,7 @@ export function useEditShortcuts(): void {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target.closest('input, textarea, select, [contenteditable="true"], dialog')) return;
-      const { selection, undo, redo, select } = useStudio.getState();
+      const { selection, undo, redo, select, instrumento } = useStudio.getState();
       const ctrl = e.ctrlKey || e.metaKey;
       if (ctrl && e.key.toLowerCase() === 'z' && !e.shiftKey)
         return void (e.preventDefault(), undo());
@@ -65,6 +75,8 @@ export function useEditShortcuts(): void {
       if (selection.length === 0 || transport.playing || ctrl) return;
       const k = e.key;
       let handled = true;
+      // Mano y dedo son del piano: en los demás instrumentos esas teclas no hacen nada.
+      if (instrumento !== 'piano' && /^[0-5id]$/i.test(k)) return;
       if (k >= '1' && k <= '5') editActions.finger(Number(k) as Finger);
       else if (k === '0') editActions.finger(null);
       else if (k.toLowerCase() === 'i') editActions.hand('L');
@@ -87,11 +99,13 @@ export function useEditShortcuts(): void {
 export function EditBar() {
   const selection = useStudio((s) => s.selection);
   const take = useStudio((s) => s.take);
+  const instrumento = useStudio((s) => s.instrumento);
   if (selection.length === 0 || !take) return null;
   const selected = take.tracks.flatMap((t) => t.notes).filter((n) => selection.includes(n.id));
   const hand = selected.every((n) => n.hand === selected[0]?.hand) ? selected[0]?.hand : null;
   // Mano y dedo son del piano: en guitarra, bajo y batería no se muestran.
-  const piano = instrumentoDe(take) === 'piano';
+  const piano = instrumento === 'piano';
+  const bateria = instrumento === 'drums';
   const finger = selected.every((n) => n.finger === selected[0]?.finger)
     ? selected[0]?.finger
     : null;
@@ -155,25 +169,29 @@ export function EditBar() {
         <IconButton label="Acortar" icon={<Minus />} onClick={() => editActions.resize(-STEP)} />
         <IconButton label="Alargar" icon={<Plus />} onClick={() => editActions.resize(STEP)} />
         <IconButton
-          label="Subir un semitono (↑)"
+          label={bateria ? 'Pieza siguiente (↑)' : 'Subir un semitono (↑)'}
           icon={<ArrowUp />}
           onClick={() => editActions.transpose(1)}
         />
         <IconButton
-          label="Bajar un semitono (↓)"
+          label={bateria ? 'Pieza anterior (↓)' : 'Bajar un semitono (↓)'}
           icon={<ArrowDown />}
           onClick={() => editActions.transpose(-1)}
         />
-        <IconButton
-          label="Subir una octava (Shift ↑)"
-          icon={<ChevronsUp />}
-          onClick={() => editActions.transpose(12)}
-        />
-        <IconButton
-          label="Bajar una octava (Shift ↓)"
-          icon={<ChevronsDown />}
-          onClick={() => editActions.transpose(-12)}
-        />
+        {!bateria && (
+          <>
+            <IconButton
+              label="Subir una octava (Shift ↑)"
+              icon={<ChevronsUp />}
+              onClick={() => editActions.transpose(12)}
+            />
+            <IconButton
+              label="Bajar una octava (Shift ↓)"
+              icon={<ChevronsDown />}
+              onClick={() => editActions.transpose(-12)}
+            />
+          </>
+        )}
         <IconButton label="Borrar (Supr)" icon={<Trash2 />} onClick={editActions.remove} />
         <IconButton
           label="Quitar la selección (Esc)"

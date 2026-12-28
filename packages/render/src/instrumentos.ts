@@ -78,9 +78,14 @@ export interface Carriles {
   cuerdas: number;
 }
 
-/** Instrumento principal de una toma: el que tiene notas, prefiriendo el piano. */
+/**
+ * Instrumento principal de una toma: el que tiene notas, prefiriendo el piano. Sin notas (una hoja
+ * nueva, o una pieza a la que se le borraron todas) manda el de sus pistas.
+ */
 export function instrumentoDe(take: Take | null): Instrument {
-  const con = (take?.tracks ?? []).filter((t) => t.notes.length > 0);
+  const pistas = take?.tracks ?? [];
+  const conNotas = pistas.filter((t) => t.notes.length > 0);
+  const con = conNotas.length > 0 ? conNotas : pistas;
   if (con.length === 0 || con.some((t) => t.instrument === 'piano')) return 'piano';
   return con[0]!.instrument;
 }

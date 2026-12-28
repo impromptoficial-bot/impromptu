@@ -15,10 +15,12 @@ export function Welcome({
   onClose,
   onOpenMidi,
   onConvertAudio,
+  onGuia,
 }: {
   onClose: () => void;
   onOpenMidi: () => void;
   onConvertAudio: () => void;
+  onGuia: () => void;
 }) {
   const takes = useLive((s) => s.takes).slice(0, 5);
   const first = useRef<HTMLButtonElement>(null);
@@ -87,9 +89,14 @@ export function Welcome({
             </ul>
           </>
         )}
-        <button type="button" className={styles.cerrar} onClick={onClose}>
-          Ir al estudio
-        </button>
+        <div className={styles.salidas}>
+          <button type="button" className={styles.cerrar} onClick={onGuia}>
+            Ver la guía
+          </button>
+          <button type="button" className={styles.cerrar} onClick={onClose}>
+            Ir al estudio
+          </button>
+        </div>
       </div>
     </div>
   );

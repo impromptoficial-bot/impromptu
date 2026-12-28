@@ -7,7 +7,9 @@ import type { EstiloListo, EstiloVisual, VisualSettings } from '@impromptu/rende
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { attachTakeAudio, useOwnAudio } from './ownAudio';
+import type { OwnAudio } from './ownAudio';
 import { attachTakeVideo, setTakeIdGetter, useVideo } from './video';
+import type { CameraVideo } from './video';
 import { Transport } from './transport';
 import type { LoopRange } from './transport';
 
@@ -44,10 +46,14 @@ function conDiseno<T extends { id: string; nombre: string }>(
 interface StudioState {
   take: Take | null;
   /**
-   * Instrumento con el que se graba y se convierte (fase 9): lo que llega del teclado o la
-   * batería electrónica suena con él, y las tomas nuevas quedan con él.
+   * Instrumento con el que se trabaja: el de la pieza abierta, el del panel de ajustes, y con el
+   * que se graba y se convierte. Si hay pieza abierta, siempre es el suyo (`instrumentoDe`).
    */
   instrumento: Instrument;
+  /**
+   * Cambia de instrumento. Cada uno tiene su mesa: la pieza que estaba abierta se guarda tal como
+   * iba (cambios, deshacer, audio, video y segundo) y vuelve al regresar a ese instrumento.
+   */
   setInstrumento: (instrumento: Instrument) => void;
   /** Guitarra: sonido (la afinación va en `settings.show`, la necesitan la vista y el video). */
   guitarra: {
@@ -109,12 +115,75 @@ interface StudioState {
 /** Un solo reloj para todo el estudio (visualizador, LCD, audio). */
 export const transport = new Transport();
 
+/** Lo que tenía abierto un instrumento cuando se pasó a otro. Solo dura mientras la app está abierta. */
+interface Mesa extends Pick<
+  StudioState,
+  'take' | 'history' | 'future' | 'notices' | 'loop' | 'loopOn'
+> {
+  tiempo: number;
+  audio: OwnAudio | null;
+  video: CameraVideo | null;
+}
+const mesas = new Map<Instrument, Mesa>();
+
+/** Guarda la mesa del instrumento actual y lo deja sin audio ni video (sin soltar el archivo). */
+function guardarMesa(s: StudioState): void {
+  transport.pause();
+  const audio = useOwnAudio.getState().audio;
+  const video = useVideo.getState().video;
+  if (s.take) {
+    const { take, history, future, notices, loop, loopOn } = s;
+    const tiempo = Math.max(0, transport.now());
+    mesas.set(s.instrumento, {
+      take,
+      history,
+      future,
+      notices,
+      loop,
+      loopOn,
+      tiempo,
+      audio,
+      video,
+    });
+    video?.element.pause();
+    // Sin `set`, que borraría de la memoria el video que se está guardando.
+    useVideo.setState({ video: null });
+  } else {
+    mesas.delete(s.instrumento);
+    useVideo.getState().set(null);
+  }
+  useOwnAudio.getState().set(null);
+}
+
 export const useStudio = create<StudioState>()(
   persist(
     (set, get) => ({
       take: null,
       instrumento: 'piano',
-      setInstrumento: (instrumento) => set({ instrumento }),
+      setInstrumento: (instrumento) => {
+        if (instrumento === get().instrumento) return;
+        guardarMesa(get());
+        const mesa = mesas.get(instrumento);
+        mesas.delete(instrumento);
+        const loop = mesa?.loop ?? null;
+        const loopOn = mesa?.loopOn ?? false;
+        transport.duration = mesa?.take?.duration ?? 0;
+        transport.loop = loopOn ? loop : null;
+        transport.seek(mesa?.tiempo ?? 0);
+        set({
+          instrumento,
+          take: mesa?.take ?? null,
+          history: mesa?.history ?? [],
+          future: mesa?.future ?? [],
+          notices: mesa?.notices ?? [],
+          selection: [],
+          playing: false,
+          loop,
+          loopOn,
+        });
+        useOwnAudio.getState().set(mesa?.audio ?? null);
+        useVideo.getState().set(mesa?.video ?? null);
+      },
       guitarra: { timbre: 'acero' },
       setGuitarra: (patch) => set({ guitarra: { ...get().guitarra, ...patch } }),
       sensibilidadBateria: 1,
@@ -162,9 +231,14 @@ export const useStudio = create<StudioState>()(
       playing: false,
       speed: 1,
       open: (take, notices = []) => {
-        // Al abrir una pieza de guitarra, bajo o batería, el selector pasa a ese instrumento.
+        // El instrumento elegido pasa a ser el de la pieza, sea cual sea: así la vista, el panel y
+        // la hoja hablan siempre de lo mismo (BUG-015). Un archivo sin notas no lo cambia.
         const propio = instrumentoDe(take);
-        if (propio !== 'piano') set({ instrumento: propio });
+        if (propio !== get().instrumento && take.tracks.some((t) => t.notes.length > 0)) {
+          guardarMesa(get());
+          mesas.delete(propio);
+          set({ instrumento: propio });
+        }
         useOwnAudio.getState().set(null);
         useVideo.getState().set(null);
         void attachTakeVideo(take);
@@ -175,7 +249,8 @@ export const useStudio = create<StudioState>()(
         transport.seek(0);
         // Una toma sin manos (un MIDI de una sola pista, una toma en vivo) las recibe sola,
         // con sus dedos sugeridos (fase 4). Se puede deshacer.
-        const prepared = hasNoHands(take) ? autoAssign(take, get().handSize) : take;
+        const prepared =
+          propio === 'piano' && hasNoHands(take) ? autoAssign(take, get().handSize) : take;
         set({
           take: withKeyboard(prepared, get().keyboard),
           selection: [],

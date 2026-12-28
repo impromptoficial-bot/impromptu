@@ -5,11 +5,11 @@ import {
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
-  CapsuleGeometry,
   CircleGeometry,
   Color,
   CylinderGeometry,
   DirectionalLight,
+  DoubleSide,
   Euler,
   FogExp2,
   Group,
@@ -30,7 +30,6 @@ import {
   SphereGeometry,
   Sprite,
   SpriteMaterial,
-  TorusGeometry,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -41,6 +40,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { ConfigBateria, Take } from '@impromptu/core';
 import { CAMPANA_RIDE, PIEZAS_BATERIA, bombosDe, piezaEnKit, piezaExacta } from '@impromptu/core';
+import { luzGolpe } from '../bateria-plana';
 import { espacio } from '../guitarra3d/espacio';
 import { estudio } from '../guitarra3d/estudio';
 import { PasoEscena } from '../guitarra3d/pasoEscena';
@@ -49,6 +49,7 @@ import { COLOR_PIEZA, carrilesBateria } from '../instrumentos';
 import type { Baqueta } from '../baquetas';
 import { LACAS_BATERIA, RADIO_TARIMA, armarBateria, armarTarima } from './cuerpo';
 import type { Cuerpo, LacaBateria } from './cuerpo';
+import { fichaBombo, fichaHihat, fichaPlatillo, fichaTambor } from './fichas';
 import {
   LARGO_BAQUETA,
   apertura,
@@ -179,9 +180,10 @@ export class Bateria3D {
   private bordes: Vector3[] = [];
   private readonly filo: MeshStandardMaterial;
   private readonly marcas = new Map<string, Marca>();
-  private readonly fichas: InstancedMesh;
-  private readonly aros: InstancedMesh;
-  private readonly barras: InstancedMesh;
+  /** Los golpes que caen, por forma: la de su pieza. */
+  private readonly fichas: Readonly<
+    Record<'tambor' | 'platillo' | 'hihat' | 'abierto' | 'bombo', InstancedMesh>
+  >;
   private readonly estelas: InstancedMesh;
   private readonly chispas: Points<BufferGeometry, PointsMaterial>;
   private readonly baquetas: Record<'R' | 'L', Group>;
@@ -248,16 +250,21 @@ export class Bateria3D {
     this.marcar();
 
     // Los golpes se dibujan todos juntos (una llamada por forma), no uno por uno.
-    const pasta = new MeshStandardMaterial({ roughness: 0.32, metalness: 0.1 });
+    const pasta = new MeshStandardMaterial({
+      roughness: 0.42,
+      metalness: 0.25,
+      vertexColors: true,
+      side: DoubleSide,
+    });
     pasta.onBeforeCompile = (s) => {
       s.fragmentShader = s.fragmentShader.replace(
         '#include <emissivemap_fragment>',
-        'totalEmissiveRadiance += diffuseColor.rgb * 0.42;',
+        'totalEmissiveRadiance += diffuseColor.rgb * 0.3;',
       );
     };
     const luz = new MeshBasicMaterial({
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.35,
       depthWrite: false,
       blending: AdditiveBlending,
       fog: false,
@@ -270,11 +277,16 @@ export class Bateria3D {
       this.scene.add(malla);
       return malla;
     };
-    this.fichas = lote(new CylinderGeometry(0.046, 0.05, 0.016, 36), pasta);
-    this.aros = lote(new TorusGeometry(0.043, 0.0085, 12, 40).rotateX(Math.PI / 2), pasta);
-    this.barras = lote(new CapsuleGeometry(0.011, 0.4, 6, 16).rotateZ(Math.PI / 2), pasta);
+    this.fichas = {
+      tambor: lote(fichaTambor(), pasta),
+      platillo: lote(fichaPlatillo(), pasta),
+      hihat: lote(fichaHihat(false), pasta),
+      abierto: lote(fichaHihat(true), pasta),
+      bombo: lote(fichaBombo(), pasta),
+    };
+    // Un hilo de luz detrás de cada golpe: por dónde viene, sin taparlo.
     this.estelas = lote(
-      new CylinderGeometry(0.004, 0.034, 1, 16, 1, true).translate(0, 0.5, 0),
+      new CylinderGeometry(0.0011, 0.0011, 1, 6, 1, true).translate(0, 0.5, 0),
       luz,
     );
 
@@ -459,7 +471,7 @@ export class Bateria3D {
     this.composer.dispose();
     this.cuerpo.destruir();
     this.scene.environment?.dispose();
-    for (const m of [this.fichas, this.aros, this.barras, this.estelas]) m.dispose();
+    for (const m of [...Object.values(this.fichas), this.estelas]) m.dispose();
     this.scene.traverse((o) => {
       const m = o as Mesh<BufferGeometry, MeshBasicMaterial>;
       m.geometry?.dispose();
@@ -613,6 +625,7 @@ export class Bateria3D {
     };
     const m = new Matrix4();
     const derecho = new Quaternion();
+    const tono = new Color();
     let letras = 0;
     const vertical = this.camera.aspect < 1;
     const caida =
@@ -627,18 +640,25 @@ export class Bateria3D {
       const x = marca.pieza;
       // Aparece de a poco arriba y cae derecho sobre su pieza, a velocidad constante.
       const nace = Math.min(1, (VENTANA - falta) / 0.25);
-      const talla = nace * (0.72 + 0.4 * g.fuerza);
+      const talla = nace * (0.7 + 0.42 * g.fuerza);
+      // Viene apagado y se enciende al llegar.
+      const luz = luzGolpe(falta);
+      const color = tono.copy(marca.color).multiplyScalar(0.62 + 0.25 * g.fuerza + 0.75 * luz);
       const lugar = (g.campana ? marca.campana : marca.punto).clone();
       lugar.y += 0.012 + (falta / VENTANA) * caida;
       const q = derecho.setFromEuler(x.tipo === 'bombo' ? new Euler() : giro(x));
       m.compose(lugar, q, new Vector3(talla, talla, talla));
       const barra = x.tipo === 'bombo' || x.tipo === 'pie';
-      const forma = barra ? this.barras : g.abierto ? this.aros : this.fichas;
+      const forma = barra
+        ? this.fichas.bombo
+        : x.id === 'hihat'
+          ? this.fichas[g.abierto ? 'abierto' : 'hihat']
+          : this.fichas[x.tipo === 'platillo' ? 'platillo' : 'tambor'];
       if (x.tipo === 'pie') m.scale(new Vector3(0.35, 1, 1));
-      poner(forma, m, marca.color);
+      poner(forma, m, color);
       if (!barra) {
-        m.compose(lugar, new Quaternion(), new Vector3(talla, 0.16 * nace, talla));
-        poner(this.estelas, m, marca.color);
+        m.compose(lugar, new Quaternion(), new Vector3(1, 0.11 * nace, 1));
+        poner(this.estelas, m, color);
       }
       const letra = g.baqueta === 'R' || g.baqueta === 'L' ? g.baqueta : null;
       const s = this.letras[letras];
@@ -653,7 +673,7 @@ export class Bateria3D {
       }
     }
     for (let i = letras; i < this.letras.length; i++) this.letras[i]!.visible = false;
-    for (const malla of [this.fichas, this.aros, this.barras, this.estelas]) {
+    for (const malla of [...Object.values(this.fichas), this.estelas]) {
       malla.count = cuenta.get(malla) ?? 0;
       malla.instanceMatrix.needsUpdate = true;
       if (malla.instanceColor) malla.instanceColor.needsUpdate = true;

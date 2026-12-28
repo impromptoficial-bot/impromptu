@@ -53,7 +53,8 @@ const PASOS: { icono: ReactNode; titulo: string; texto: string }[] = [
   {
     icono: <Check />,
     titulo: '¡Listo!',
-    texto: 'Puedes volver a ver este recorrido cuando quieras desde la página principal.',
+    texto:
+      'En el estudio te muestro cada botón en su sitio. Este recorrido queda en la página principal y la guía, en el botón de la brújula.',
   },
 ];
 
@@ -153,7 +154,7 @@ export function Recorrido() {
               variant="primary"
               onClick={() => {
                 cerrar(true);
-                navigate('/estudio');
+                navigate('/estudio?guia');
               }}
             >
               Empezar a usar

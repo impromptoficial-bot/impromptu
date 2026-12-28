@@ -35,6 +35,8 @@ export function VideoSection() {
   const video = useVideo((s) => s.video);
   const loading = useVideo((s) => s.loading);
   const hasTake = useStudio((s) => s.take !== null);
+  // Calibrar es hacer coincidir las teclas del video con las de la pantalla: solo en el piano.
+  const piano = useStudio((s) => s.instrumento === 'piano');
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [calibrating, setCalibrating] = useState(false);
@@ -87,9 +89,11 @@ export function VideoSection() {
           <p className="ui-secundario">
             La cámara se ve en vivo y se graba junto con la toma al apretar Grabar.
           </p>
-          <Button icon={<Crosshair />} onClick={() => setCalibratingCamera(true)}>
-            {cameraCalibrated ? 'Calibrar de nuevo la cámara' : 'Calibrar teclas en la cámara'}
-          </Button>
+          {piano && (
+            <Button icon={<Crosshair />} onClick={() => setCalibratingCamera(true)}>
+              {cameraCalibrated ? 'Calibrar de nuevo la cámara' : 'Calibrar teclas en la cámara'}
+            </Button>
+          )}
           <CalibrateDialog
             open={calibratingCamera}
             target="camera"
@@ -133,9 +137,11 @@ export function VideoSection() {
           <p className="ui-secundario" role="status">
             {status} · desfase {fmt(videoOffset(video))}
           </p>
-          <Button icon={<Crosshair />} onClick={() => setCalibrating(true)}>
-            {video.calibration ? 'Calibrar de nuevo' : 'Calibrar teclas'}
-          </Button>
+          {piano && (
+            <Button icon={<Crosshair />} onClick={() => setCalibrating(true)}>
+              {video.calibration ? 'Calibrar de nuevo' : 'Calibrar teclas'}
+            </Button>
+          )}
           <CalibrateDialog open={calibrating} onClose={() => setCalibrating(false)} />
           <Slider
             label="Ajustar sincronía"

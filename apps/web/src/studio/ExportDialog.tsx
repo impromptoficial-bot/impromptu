@@ -1,5 +1,6 @@
 import { ExportFailure, exportVideo, fileName, frameSize } from '@impromptu/export';
 import type { FrameRate, Resolution } from '@impromptu/export';
+import { instrumentoDe } from '@impromptu/render';
 import { Button, Chips, Lcd, Switch } from '@impromptu/ui';
 import { Download } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -49,6 +50,7 @@ const PHASES: Record<string, string> = {
 export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const take = useStudio((s) => s.take);
+  const piano = useStudio((s) => s.instrumento === 'piano');
   const aspect = useStudio((s) => s.aspect);
   const audioStatus = useAudio((s) => s.status);
   const audioProgress = useAudio((s) => s.progress);
@@ -112,10 +114,10 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
     trabajo.current = id;
     // Si el piano aún se está descargando, se espera (con su avance en la barra).
     const usingOwn = useOwnAudio.getState().audio?.use === true;
-    const piano = withPiano && usaPiano && !usingOwn ? await engine.preload() : null;
+    const sonidoPiano = withPiano && usaPiano && !usingOwn ? await engine.preload() : null;
     if (controller.signal.aborted) return;
     // Sin el piano, el video saldría mudo: mejor decirlo que entregar un archivo sin sonido.
-    if (withPiano && usaPiano && !usingOwn && !piano?.loaded) {
+    if (withPiano && usaPiano && !usingOwn && !sonidoPiano?.loaded) {
       terminarTrabajo(id, { estado: 'error', mensaje: 'No se pudo cargar el sonido del piano' });
       setState({
         step: 'error',
@@ -127,12 +129,13 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
     useStudio.setState({ exporting: true });
     try {
       const studioSettings = useStudio.getState().settings;
-      const settings = tutorial
-        ? {
-            ...studioSettings,
-            show: { ...studioSettings.show, fingers: true, bigPedal: true },
-          }
-        : studioSettings;
+      const settings =
+        tutorial && instrumentoDe(take) === 'piano'
+          ? {
+              ...studioSettings,
+              show: { ...studioSettings.show, fingers: true, bigPedal: true },
+            }
+          : studioSettings;
       const own = useOwnAudio.getState().audio;
       const ownAudio = own?.use ? { buffer: own.buffer, offset: audioOffset(own) } : null;
       // Con audio propio, el video dura hasta que termina el más largo de los dos.
@@ -141,8 +144,8 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
         : take.duration;
       const cam = useVideo.getState().video;
       const usesVideo = settings.layout !== 'visualizer';
-      const guitarra3d = opcionesVideo3D(settings, useStudio.getState().instrumento);
-      const bateria3d = opcionesVideoBateria(settings, useStudio.getState().instrumento);
+      const guitarra3d = opcionesVideo3D(settings, instrumentoDe(take));
+      const bateria3d = opcionesVideoBateria(settings, instrumentoDe(take));
       const result = await exportVideo({
         baseModelos: BASE_MODELOS,
         guitarra3d,
@@ -161,7 +164,7 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
         aspect,
         resolution,
         fps,
-        piano,
+        piano: sonidoPiano,
         sonido: withPiano,
         sintes: engine.sintes,
         signal: controller.signal,
@@ -265,11 +268,13 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
               onChange={setWithPiano}
             />
           )}
-          <Switch
-            label="Video tutorial: números de dedo y pedal grande"
-            checked={tutorial}
-            onChange={setTutorial}
-          />
+          {piano && (
+            <Switch
+              label="Video tutorial: números de dedo y pedal grande"
+              checked={tutorial}
+              onChange={setTutorial}
+            />
+          )}
           <p className="ui-secundario ui-mono">
             {size.width} × {size.height} · {fps} fps
           </p>

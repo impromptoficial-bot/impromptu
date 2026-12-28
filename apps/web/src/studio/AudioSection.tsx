@@ -101,8 +101,7 @@ export function AudioSection() {
           <Switch label="Usar mi audio" checked={audio.use} onChange={(use) => patch({ use })} />
           {audio.use && speed !== 1 && (
             <p className="ui-secundario">
-              A {String(speed).replace('.', ',')}× suena el piano de la app: tu audio cambiaría de
-              tono.
+              A {String(speed).replace('.', ',')}× suena la app: tu audio cambiaría de tono.
             </p>
           )}
         </>

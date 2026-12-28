@@ -73,20 +73,7 @@ export function maza(golpes: readonly Golpe3D[], t: number): number {
   return Math.sin((k * Math.PI) / 2);
 }
 
-/** Bombos más seguidos que esto (s) ya no son de un solo pie. */
-const DOS_PIES = 0.2;
-
-/**
- * Qué golpes de bombo hace el pie izquierdo (con doble pedal o dos bombos): los rápidos se alternan
- * derecho, izquierdo, derecho; después de una pausa vuelve a empezar el derecho.
- */
-export function pies(tiempos: readonly number[], dos: boolean): boolean[] {
-  let izquierdo = false;
-  return tiempos.map((t, i) => {
-    izquierdo = dos && i > 0 && t - tiempos[i - 1]! < DOS_PIES ? !izquierdo : false;
-    return izquierdo;
-  });
-}
+export { pies } from '../baquetas';
 
 export interface LugarGolpe {
   /** Donde pega la punta. */

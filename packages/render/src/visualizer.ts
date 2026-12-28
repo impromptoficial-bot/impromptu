@@ -52,6 +52,17 @@ import { Polvo, VIDA_POLVO } from './polvo';
 import type { Grano } from './polvo';
 import { Resplandor } from './resplandor';
 import { colorSegunModo } from './colores';
+import {
+  ANCHO_GOLPE,
+  achatar,
+  dibujarGolpe,
+  dibujarImpacto,
+  dibujarPieza,
+  luzGolpe,
+  siluetaDe,
+  tallaGolpe,
+} from './bateria-plana';
+import type { Baqueta } from './baquetas';
 import { DELGADEZ, HALO, PintorNotas, esEstiloNuevo } from './estilos-nota';
 import type { Spark } from './sparks';
 import { getTheme, hexToNumber } from './themes';
@@ -771,8 +782,8 @@ export class Visualizer {
     const { fingers: showFingers, noteNames: showNames } = this.settings.show;
     const esBateria = this.carriles?.instrument === 'drums';
     const esCuerda = !!this.carriles && !esBateria;
-    // Gemas de batería (pedido 16): alto fijo, así los golpes seguidos no se pegan (pedido 15).
-    const altoGema = Math.max(10, 20 * scale);
+    // Batería (pedidos 15 y 16): alto fijo, para que los golpes seguidos no se peguen.
+    const altoGema = Math.max(8, 17 * scale);
     this.hitRects.length = 0;
     const outline = this.selectionOutline.clear();
     this.active.clear();
@@ -783,11 +794,14 @@ export class Visualizer {
     const glowStyle = effects.noteStyle !== 'flat';
     const noteTexture = this.noteTextures[glowStyle ? 'glow' : 'flat'];
     const estiloNuevo = esEstiloNuevo(effects.noteStyle) ? effects.noteStyle : null;
-    const halo = estiloNuevo
-      ? (effects.noteGlow / 100) * HALO[estiloNuevo]
-      : glowStyle
-        ? (effects.noteGlow / 100) * (cristal ? 0.7 : satin ? 0.35 : 1)
-        : 0; // 0–2
+    // La batería no usa los estilos de nota: su brillo solo depende de la barra "Brillo".
+    const halo = esBateria
+      ? effects.noteGlow / 100
+      : estiloNuevo
+        ? (effects.noteGlow / 100) * HALO[estiloNuevo]
+        : glowStyle
+          ? (effects.noteGlow / 100) * (cristal ? 0.7 : satin ? 0.35 : 1)
+          : 0; // 0–2
     this.pintor.begin();
     this.pintor.mitad = L.width / 2;
     const kit = this.vistaKit();
@@ -803,11 +817,14 @@ export class Visualizer {
         this.golpe.end = note.start;
         rect = noteRect(this.golpe, t, L, this.keyboard, altoGema, this.direction);
         if (rect) {
-          // Más angosta que el carril y un poco más ancha con más fuerza.
-          const ancho = rect.width * (0.42 + 0.22 * (note.velocity / 127));
+          const id = PIEZAS_BATERIA[note.pitch]?.id ?? 'caja';
+          const talla = tallaGolpe(note.velocity);
+          const ancho = Math.min(rect.width, 150 * scale) * ANCHO_GOLPE[siluetaDe(id)] * talla;
+          const alto = Math.min(rect.height, altoGema * (0.75 + 0.25 * talla));
           rect.x += (rect.width - ancho) / 2;
+          rect.y += rect.height - alto;
           rect.width = ancho;
-          rect.height = Math.min(rect.height, altoGema);
+          rect.height = alto;
         }
       } else rect = noteRect(note, t, L, this.keyboard, 3, this.direction);
       if (rect) {
@@ -820,7 +837,9 @@ export class Visualizer {
           rect.x += (rect.width - ancho) / 2;
           rect.width = ancho;
         }
-        if (halo > 0) {
+        // El golpe viene apagado y se enciende al llegar.
+        const luz = esBateria ? luzGolpe(note.start - t) : 1;
+        if (halo > 0 && luz > 0.02) {
           // Halo aditivo del color de la nota (ADR-010).
           const pad = (3 + 6 * halo) * scale;
           const h = this.haloPool.next();
@@ -828,22 +847,17 @@ export class Visualizer {
           h.width = rect.width + pad * 2;
           h.height = rect.height + pad * 2;
           h.tint = tint;
-          h.alpha = Math.min(1, 0.55 * halo) * (0.6 + 0.4 * v);
+          h.alpha = Math.min(1, 0.55 * halo) * (0.6 + 0.4 * v) * luz;
         }
-        // Hi-hat abierto (pedido 30): la gema hueca, solo el borde; el cerrado va lleno.
+        // Hi-hat abierto (pedido 30): los dos platos separados.
         const abierto = esBateria && this.carriles?.meta.get(note.id)?.abierto === true;
-        if (abierto && !esBateria) {
-          outline
-            .roundRect(
-              rect.x,
-              rect.y,
-              rect.width,
-              rect.height,
-              Math.min(rect.height / 2, 8 * scale),
-            )
-            .stroke({ width: Math.max(3, 5 * scale), color: tint, alpha: 0.75 + 0.25 * v });
-        }
-        if (esBateria) this.barraGolpe(rect, tint, v, abierto, scale);
+        if (esBateria)
+          dibujarGolpe(this.golpesGfx, PIEZAS_BATERIA[note.pitch]?.id ?? 'caja', rect, tint, {
+            v,
+            luz: luz * Math.min(1, halo),
+            abierto,
+            escala: scale,
+          });
         if (nueva) {
           this.pintor.nota(nueva, rect, tint, {
             t,
@@ -931,7 +945,7 @@ export class Visualizer {
         }
         if (esBateria && this.settings.show.sticking !== false) {
           const baqueta = this.carriles?.meta.get(note.id)?.baqueta;
-          if (baqueta) this.insignia(baqueta, rect, COLOR_BAQUETA[baqueta], scale);
+          if (baqueta) this.letraBaqueta(baqueta, rect, scale);
         }
         if (esCuerda && note.start > t) {
           const traste = this.carriles?.meta.get(note.id)?.etiqueta;
@@ -962,23 +976,15 @@ export class Visualizer {
       }
       if (isSounding(note, t)) this.active.set(note.pitch, note);
     });
-    if (esBateria || esCuerda) {
+    // En la batería, la onda del golpe la dibuja su pieza (`dibujarImpacto`).
+    if (esCuerda) {
       forEachNoteIn(this.index, t - ESTALLIDO, t, (note) => {
         const edad = t - note.start;
         if (edad < 0 || edad > ESTALLIDO) return;
-        let x: number;
-        let y: number;
-        if (kit) {
-          const p = this.piezaKit(note.pitch);
-          if (!p) return;
-          x = p.x;
-          y = p.y;
-        } else {
-          const key = this.keyboard.key(note.pitch);
-          if (!key) return;
-          x = (key.x + key.width / 2) * L.width;
-          y = L.keyLineY;
-        }
+        const key = this.keyboard.key(note.pitch);
+        if (!key) return;
+        const x = (key.x + key.width / 2) * L.width;
+        const y = L.keyLineY;
         this.estallido(x, y, this.colorNota(note, colors), edad, hashId(note.id), scale);
       });
     }
@@ -1028,13 +1034,23 @@ export class Visualizer {
           if (!p) continue;
           const glow = this.glowPool.next();
           glow.position.set(p.x, p.y);
-          glow.width = glow.height = p.r * (3.2 + 1.6 * k);
+          glow.width = glow.height = p.r * (2.6 + 0.9 * k);
           glow.tint = tint;
-          glow.alpha = Math.min(1, 0.7 * k * (0.45 + 0.55 * v));
+          glow.alpha = Math.min(1, 0.4 * k * (0.35 + 0.65 * v));
+          continue;
+        }
+        const cx = (key.x + key.width / 2) * L.width;
+        if (esBateria) {
+          // Luz corta sobre la pieza: el carril es ancho y la del teclado quemaba media pantalla.
+          const glow = this.glowPool.next();
+          glow.position.set(cx, L.keyLineY + L.keyboardHeight * 0.42);
+          glow.width = Math.min(key.width * L.width, 150 * scale) * (1.5 + 0.5 * k);
+          glow.height = L.keyboardHeight * (1 + 0.3 * k);
+          glow.tint = tint;
+          glow.alpha = Math.min(1, 0.32 * k * (0.35 + 0.65 * v));
           continue;
         }
         const w = key.width * L.width;
-        const cx = key.x * L.width + w / 2;
         // Destello (pedido 41, como en las referencias): halo de color, centro blanco y un
         // reflejo horizontal; más fuerte justo en el ataque.
         const attack = 1 + 1.2 * Math.max(0, 1 - (t - note.start) / 0.18);
@@ -1664,7 +1680,9 @@ export class Visualizer {
   /** Polvo de luz (pedido 41, como en las referencias): hilos que suben de la tecla (`polvo.ts`). */
   private drawPolvo(t: number, scale: number, activo: boolean): void {
     this.humoPool.begin();
-    const cantidad = this.settings.effects.sparks / 100;
+    // En la batería hay golpes todo el tiempo: con el polvo entero, tapa los que vienen.
+    const cantidad =
+      (this.settings.effects.sparks / 100) * (this.carriles?.instrument === 'drums' ? 0.4 : 1);
     if (activo && cantidad > 0) {
       const L = this.layout;
       const e = this.settings.estilo ?? {};
@@ -1721,53 +1739,17 @@ export class Visualizer {
     return nombre;
   }
 
-  /**
-   * Golpe de batería estilo Phigros (pedido de Jacobo): barra limpia del color de la pieza con
-   * borde blanco nítido, una línea de luz y un brillo suave detrás. El hi-hat abierto, hueco.
-   */
-  private barraGolpe(
+  /** Con qué se toca el golpe: la letra al lado, sin tapar la silueta. */
+  private letraBaqueta(
+    baqueta: Baqueta,
     rect: { x: number; y: number; width: number; height: number },
-    color: number,
-    v: number,
-    abierto: boolean,
     scale: number,
   ): void {
-    const g = this.golpesGfx;
-    const r = rect.height / 2;
-    const borde = Math.max(1.5, 2.5 * scale);
-    g.roundRect(
-      rect.x - 4 * scale,
-      rect.y - 4 * scale,
-      rect.width + 8 * scale,
-      rect.height + 8 * scale,
-      r + 4 * scale,
-    ).fill({
-      color,
-      alpha: 0.18 + 0.12 * v,
-    });
-    if (abierto) {
-      g.roundRect(rect.x, rect.y, rect.width, rect.height, r)
-        .fill({ color, alpha: 0.15 })
-        .stroke({
-          width: borde * 1.4,
-          color,
-          alpha: 0.95,
-        });
-      return;
-    }
-    g.roundRect(rect.x, rect.y, rect.width, rect.height, r)
-      .fill({ color, alpha: 0.75 + 0.25 * v })
-      .stroke({ width: borde, color: 0xffffff, alpha: 0.95 });
-    g.roundRect(
-      rect.x + rect.width * 0.12,
-      rect.y + rect.height * 0.22,
-      rect.width * 0.76,
-      Math.max(1, rect.height * 0.18),
-      r,
-    ).fill({
-      color: 0xffffff,
-      alpha: 0.7,
-    });
+    const label = this.noteLabelPool.next();
+    label.text = baqueta;
+    label.style.fontSize = Math.max(10, 15 * scale);
+    label.tint = COLOR_BAQUETA[baqueta];
+    label.position.set(rect.x - label.width - 7 * scale, rect.y + (rect.height - label.height) / 2);
   }
 
   /** Estallido al golpear (estilo Phigros): un rombo que se abre y cuadritos que saltan. */
@@ -1866,8 +1848,27 @@ export class Visualizer {
     if (!p || note.start < t) return null;
     const fondo = p.y - (note.start - t) * this.layout.pps;
     if (fondo <= 0) return null;
-    const ancho = p.r * (1.1 + 0.5 * (note.velocity / 127));
-    return { x: p.x - ancho / 2, y: fondo - alto, width: ancho, height: alto };
+    const talla = tallaGolpe(note.velocity);
+    const id = PIEZAS_BATERIA[note.pitch]!.id;
+    const ancho = p.r * 2.6 * ANCHO_GOLPE[siluetaDe(id)] * talla;
+    const altura = alto * (0.75 + 0.25 * talla);
+    return { x: p.x - ancho / 2, y: fondo - altura, width: ancho, height: altura };
+  }
+
+  /** El último golpe de cada pieza en el segundo que acaba de pasar. */
+  private ultimosGolpes(t: number): Map<number, NoteEvent> {
+    const ultimo = new Map<number, NoteEvent>();
+    forEachNoteIn(this.index, t - 1, t, (n) => {
+      if (n.start <= t && t - n.start <= 1 && (ultimo.get(n.pitch)?.start ?? -Infinity) < n.start)
+        ultimo.set(n.pitch, n);
+    });
+    return ultimo;
+  }
+
+  /** Cuánto se enciende una pieza: de golpe al sonar y se apaga sola; en vivo, mientras suena. */
+  private luzPieza(i: number, edad: number): number {
+    const k = Math.min(1, this.settings.effects.keyGlow / 100);
+    return Math.max(this.active.has(i) ? 0.5 : 0, Math.exp(-edad * 9)) * k;
   }
 
   /** La batería como una de verdad: cada pieza en su lugar, con su nombre. */
@@ -1875,110 +1876,55 @@ export class Visualizer {
     const t = this.tiempoActual;
     // Por pieza: el próximo golpe (anillo que se acerca) y el último (onda al golpear).
     const proximo = new Map<number, number>();
-    const ultimo = new Map<number, number>();
-    forEachNoteIn(this.index, t - 1, t + ANILLO, (n) => {
-      if (n.start >= t) {
-        if (!proximo.has(n.pitch) || n.start < proximo.get(n.pitch)!) proximo.set(n.pitch, n.start);
-      } else if (t - n.start <= 1) {
-        if ((ultimo.get(n.pitch) ?? -Infinity) < n.start) ultimo.set(n.pitch, n.start);
-      }
+    const ultimo = this.ultimosGolpes(t);
+    forEachNoteIn(this.index, t, t + ANILLO, (n) => {
+      if (n.start >= t && n.start < (proximo.get(n.pitch) ?? Infinity))
+        proximo.set(n.pitch, n.start);
     });
     for (let i = 0; i < PIEZAS_BATERIA.length; i++) {
       const p = this.piezaKit(i);
       if (!p) continue;
       const pieza = PIEZAS_BATERIA[i]!;
       const color = this.color(COLOR_PIEZA[i]!);
-      const activa = this.active.has(i);
       const a = Math.max(0.001, this.aparecer(i, PIEZAS_BATERIA.length, true));
-      // Viva (pedido de Jacobo): al golpe, los tambores rebotan y brillan y los platillos se mecen.
+      // Viva (pedido de Jacobo): al golpe, los tambores rebotan y se encienden; los platillos se mecen.
       const golpeUltimo = ultimo.get(i);
-      const edadGolpe = golpeUltimo !== undefined ? t - golpeUltimo : Infinity;
+      const edadGolpe = golpeUltimo ? t - golpeUltimo.start : Infinity;
       const rebote = Math.exp(-edadGolpe * 12);
       // Sin golpe reciente no se mece (sin(Infinito) no es un número).
       const meneo = Number.isFinite(edadGolpe)
         ? Math.sin(edadGolpe * 22) * Math.exp(-edadGolpe * 5)
         : 0;
       const r = p.r * (1 + 0.07 * rebote) * a;
-      const encendida = activa || rebote > 0.2;
       this.soporte(g, p.x, p.y, p.r, pieza.id);
-      const platillo = pieza.cruz || pieza.id === 'crash';
-      if (platillo) {
-        // Platillo dorado visto un poco de lado: anillos y campana.
-        const ry = r * 0.36 * (1 + 0.45 * meneo);
-        g.ellipse(p.x, p.y, r, ry).fill(encendida ? color : 0xb08d3c);
-        for (const k of [0.82, 0.62, 0.42]) {
-          g.ellipse(p.x, p.y, r * k, ry * k).stroke({
-            width: Math.max(1, r * 0.02),
-            color: 0xe6c87a,
-            alpha: 0.5,
-          });
-        }
-        g.ellipse(p.x, p.y, r * 0.18, ry * 0.3).fill(0xead39a);
-        g.ellipse(p.x, p.y, r, ry).stroke({
-          width: Math.max(1.5, r * 0.035),
-          color: encendida ? 0xffffff : 0xe6c87a,
-          alpha: 0.8,
-        });
-      } else if (pieza.id === 'bombo') {
-        // Bombo de frente: aro, parche negro y el anillo del color de la pieza.
-        g.circle(p.x, p.y, r)
-          .fill(0x2a2a28)
-          .stroke({ width: Math.max(2, r * 0.12), color: 0x5a5a55 });
-        g.circle(p.x, p.y, r * 0.86).fill(encendida ? color : 0x171716);
-        g.circle(p.x, p.y, r * 0.45).stroke({
-          width: Math.max(2, r * 0.05),
-          color,
-          alpha: encendida ? 1 : 0.7,
-        });
-      } else {
-        // Tambor visto desde arriba y un poco de frente: casco, parche claro y aro metálico.
-        const ry = r * 0.62;
-        const casco = r * 0.5;
-        g.rect(p.x - r, p.y, r * 2, casco)
-          .fill(this.color(COLOR_PIEZA[i]!))
-          .rect(p.x - r, p.y, r * 2, casco)
-          .fill({ color: 0x000000, alpha: 0.45 });
-        g.ellipse(p.x, p.y + casco, r, ry).fill(0x1d1d1b);
-        g.ellipse(p.x, p.y, r, ry).fill(encendida ? color : 0xd9d5cc);
-        g.ellipse(p.x, p.y, r, ry).stroke({
-          width: Math.max(2, r * 0.08),
-          color: encendida ? 0xffffff : 0x8f8b82,
-        });
-      }
+      const plano = achatar(pieza.id);
+      dibujarPieza(g, pieza.id, p.x, p.y, r, color, this.luzPieza(i, edadGolpe), meneo);
       // Anillo que se cierra sobre la pieza cuando se acerca el golpe (para anticiparlo).
       const viene = proximo.get(i);
       if (viene !== undefined) {
         const k = (viene - t) / ANILLO;
-        g.ellipse(
-          p.x,
-          p.y,
-          r * (1 + 1.4 * k),
-          r * (platillo ? 0.36 : pieza.id === 'bombo' ? 1 : 0.62) * (1 + 1.4 * k),
-        ).stroke({
-          width: Math.max(2, r * 0.06),
+        g.ellipse(p.x, p.y, r * (1 + 1.4 * k), r * plano * (1 + 1.4 * k)).stroke({
+          width: Math.max(1.5, r * 0.04),
           color,
-          alpha: 0.85 * (1 - k),
+          alpha: 0.6 * (1 - k),
         });
       }
-      // Onda al golpear (estilo Guitar Hero).
-      const golpe = ultimo.get(i);
-      if (golpe !== undefined && t - golpe <= ONDA) {
-        const k = (t - golpe) / ONDA;
-        g.ellipse(
+      if (golpeUltimo && edadGolpe <= ONDA)
+        dibujarImpacto(
+          g,
+          pieza.id,
           p.x,
           p.y,
-          r * (1 + 1.1 * k),
-          r * (platillo ? 0.36 : pieza.id === 'bombo' ? 1 : 0.62) * (1 + 1.1 * k),
-        ).stroke({
-          width: Math.max(2, r * 0.16 * (1 - k)),
-          color: lighten(color, 0.4),
-          alpha: 0.9 * (1 - k),
-        });
-      }
+          r,
+          color,
+          edadGolpe / ONDA,
+          golpeUltimo.velocity / 127,
+          azar(hashId(golpeUltimo.id), 1),
+        );
       const nombre = this.nombreParche(i);
       nombre.style.fontSize = Math.max(9, Math.min(15, r * 0.26));
       nombre.style.fill = 0xe8e4dc;
-      const debajo = platillo ? r * 0.36 : pieza.id === 'bombo' ? r : r * 0.62 + r * 0.5;
+      const debajo = r * plano + (siluetaDe(pieza.id) === 'tambor' ? r * 0.5 : 0);
       nombre.position.set(p.x, p.y + debajo + nombre.style.fontSize);
     }
   }
@@ -1994,21 +1940,40 @@ export class Visualizer {
       this.drawKit(this.kitGfx);
     } else if (c.instrument === 'drums') {
       const w = L.width / c.trastes;
+      const t = this.tiempoActual;
+      const ultimo = this.ultimosGolpes(t);
       g.rect(0, top, L.width, h).fill(this.theme.background);
       for (let i = 0; i < c.trastes; i++) {
+        const id = PIEZAS_BATERIA[i]!.id;
         const color = this.color(COLOR_PIEZA[i]!);
-        const activa = this.active.has(i);
+        const x = (i + 0.5) * w;
+        const golpe = ultimo.get(i);
+        const edad = golpe ? t - golpe.start : Infinity;
+        const meneo = golpe ? Math.sin(edad * 22) * Math.exp(-edad * 5) : 0;
+        // Guía muy tenue: por dónde baja cada pieza.
+        g.rect(x - 0.5, 0, 1, top).fill({ color, alpha: 0.1 });
         const r =
-          Math.min(w * 0.4, h * 0.38) *
-          (activa ? 1.08 : 1) *
+          Math.min(w * 0.36, h * (id === 'bombo' ? 0.31 : 0.4)) *
+          (1 + 0.06 * Math.exp(-edad * 12)) *
           Math.max(0.001, this.aparecer(i, c.trastes, true));
-        g.ellipse((i + 0.5) * w, top + h * 0.5, r, r * 0.8)
-          .fill(activa ? color : 0x2e2e2b)
-          .stroke({ width: Math.max(2, h * 0.03), color });
+        const y = top + h * (id === 'bombo' ? 0.4 : 0.36);
+        dibujarPieza(g, id, x, y, r, color, this.luzPieza(i, edad), meneo);
+        if (golpe && edad <= ONDA)
+          dibujarImpacto(
+            g,
+            id,
+            x,
+            y,
+            r,
+            color,
+            edad / ONDA,
+            golpe.velocity / 127,
+            azar(hashId(golpe.id), 1),
+          );
         const nombre = this.nombreParche(i);
-        nombre.style.fontSize = Math.max(9, Math.min(16, w * 0.12, h * 0.12));
-        nombre.style.fill = activa ? 0x1c1c1a : 0xe8e4dc;
-        nombre.position.set((i + 0.5) * w, top + h * 0.5);
+        nombre.style.fontSize = Math.max(9, Math.min(15, w * 0.11, h * 0.12));
+        nombre.style.fill = 0xe8e4dc;
+        nombre.position.set(x, top + h * 0.87);
       }
     } else {
       const col = (L.width * this.anchoMastil) / c.trastes;
