@@ -14,6 +14,15 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-28 · Panel por instrumento, golpes de batería, guía dentro de la app y repaso de partituras (sin verificar por Jacobo)
+- Pedidos: "es el mismo panel para todos los instrumentos"; "las notas de la batería brillan mucho y se ven muy genéricas"; "en las apps puedes hacer un tutorial guiado"; "échale una revisada a las partituras de todo".
+- **Panel (BUG-015):** cada instrumento tiene su propia mesa (pieza, historial, audio y tiempo) y el panel muestra solo lo suyo. En batería ya no salen los estilos de nota del piano.
+- **Golpes de batería (web, PC y celular):** cada golpe tiene la silueta de su pieza (tambor, platillo, hi-hat abierto o cerrado, bombo, pedal) con cuerpo mate, y solo se enciende al llegar. En 3D, lo mismo con fichas.
+- **Guía dentro de la app:** en web y PC, 12 pasos que señalan el botón real y dejan usarlo; se abre desde la bienvenida o la brújula y puede cargar una pieza de ejemplo. En el celular se abre sola la primera vez, en el inicio y en la pieza, se puede saltar y se repite desde Ajustes.
+- **Partituras (BUG-016):** la tablatura dice lo mismo que las notas que caen; unísonos en las dos cuerdas; 6/8, 9/8 y 12/8 bien agrupados; hammer, pull y slide con principio y fin; batería con cabezas distintas por golpe y su sonido al reproducir el MusicXML. El celular respeta el compás, el tempo y la afinación de la pieza.
+- Medido en 24 piezas: ninguna tablatura distinta del mástil (antes 80, 22, 12 y 4 en cuatro de ellas), ningún compás con duración equivocada.
+- Límites conocidos: una sola voz por pentagrama (una nota larga bajo una melodía se corta), la batería también en una voz, y el MIDI cuantizado sale con un solo tempo.
+
 ### 2026-12-25 · El video del piano salía sin sonido (sin verificar por Jacobo)
 - **Error serio, ya publicado en la 0.2.0** (BUG-014): con el piano estudio, el que viene puesto, el video de una pieza de piano salía mudo y sin aviso. Se encontró al exportar los videos de revisión.
 - Hecho: la app ya reconoce que el piano estudio cargó, y si el piano de verdad no carga, lo dice en vez de entregar un video sin sonido.

@@ -85,6 +85,17 @@
 - Causa: la hoja le pasaba la afinación de la guitarra también al bajo; la nota más grave del bajo no cabe en una guitarra.
 - Arreglo y prueba: el bajo usa su afinación (4 cuerdas); prueba `bajo: tablatura de 4 cuerdas…` en `packages/notation/src/instrumentos.test.ts`. Verificado con captura (`test-results/capturas/tab-bajo.png`).
 
+### BUG-016 · Partituras: la tablatura no coincidía con las notas que caen, y los 6/8 salían llenos de ligaduras
+- **Qué pasaba:** al hacer la hoja se volvían a calcular cuerda y traste, así que podía decir otra cosa que el mástil (en la pieza de tapping, 80 de 210 notas). Los unísonos perdían una de las dos cuerdas. En 6/8 el pulso se tomaba como negra y se partían figuras sin necesidad (el bajo de "La casa del sol naciente": 41 ligaduras de más). El celular escribía todo en 4/4 a 120 al importar un MIDI.
+- **Arreglo:** la hoja usa la posición de la pieza (`ScoreEvent.posiciones`), los compases compuestos van por negra con puntillo (`esCompuesto`) y el celular guarda el compás y el tempo del MIDI.
+- **Para no repetirlo:** `packages/notation/src/instrumentos.test.ts` y `GuiaYCompasTest.kt`.
+
+### BUG-015 · El panel de ajustes era el mismo para todos los instrumentos
+- Dónde: web y PC, estudio (`apps/web/src/studio/store.ts`, `SettingsPanel.tsx`, `TutorialPanel.tsx`, `EditBar.tsx`, `practice.ts`).
+- Cómo reproducir (Jacobo, 2026-12-25): abrir una pieza de piano y elegir "Guitarra" arriba: el panel seguía mostrando lo del piano. Al revés también: con "Guitarra" elegida, abrir un MIDI de piano dejaba el selector en guitarra.
+- Causa: el panel miraba la pieza abierta y el selector miraba otra cosa; cambiar de instrumento no cambiaba de pieza. Además varias opciones se ofrecían donde no hacen nada (manos, dedos y pedal fuera del piano; "Estilo de las notas" en batería; redondeo y brillo interno con los estilos que no los dibujan).
+- Arreglo y prueba: cada instrumento tiene su propia mesa (pieza, historial, audio, video y tiempo) y el selector siempre dice de quién es la pieza abierta: `apps/web/src/studio/mesas.test.ts` y `tests/e2e/instrumentos.spec.ts`. Las opciones que no aplican se esconden.
+
 ### BUG-014 · El video del piano salía sin sonido con el "piano estudio" (v0.2.0)
 - Dónde: `packages/audio/src/piano.ts` (`loaded`) y `packages/export/src/export.ts`. Afecta a la 0.2.0 en cualquier equipo donde suene el piano estudio, que es el sonido puesto de fábrica (la app de PC lo trae). Guitarra, bajo, batería y el celular no lo tienen.
 - Cómo reproducir: pieza de piano con el piano estudio → "Exportar video" con "Incluir el sonido de la app". El archivo no trae pista de audio y la app no avisa.
